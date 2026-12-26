@@ -28,6 +28,8 @@ references:
     accessed: "2026-10-23"
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 ## 전체 아키텍처 토폴로지
 
 다음은 AI 추론 서비스의 프로덕션 수준 전체 구조입니다.
@@ -194,3 +196,5 @@ HTTP 자체에 30~60초의 일괄 제한은 없습니다. 브라우저·CDN·로
 - GPU 워커는 큐(Redis/SQS) 대기 메시지 수를 기반으로 오토스케일링한다. 스팟 비용과 중단 복구 비용은 실제 조건으로 계산한다.
 - 장시간 추론은 각 홉의 연결 제한과 작업 복구 요구를 검토한다. 큐에 작업을 넣고 `job_id`를 반환한 뒤 클라이언트가 폴링하거나 SSE로 완료를 수신한다.
 - 데이터 계층은 역할별로 분리된다. 구조화 데이터는 PostgreSQL, 세션·캐시·큐는 Redis, 임베딩 검색은 VectorDB가 담당한다.
+
+<Quiz client:visible section="04-scaling-and-lb" />

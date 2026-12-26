@@ -19,6 +19,8 @@ references:
     accessed: "2026-04-14"
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 ## 세 가지 렌더링 전략
 
 HTML을 언제, 어디서 생성하느냐에 따라 렌더링 전략이 달라진다. 이것이 현대 프론트엔드의 핵심 설계 결정이다.
@@ -175,3 +177,5 @@ export default async function Page() {
 - SSR은 매 요청마다 서버에서 HTML을 생성해 SEO와 초기 로딩이 좋지만 서버 비용이 높다. 콘텐츠가 자주 바뀌는 공개 페이지에 적합하다
 - SSG는 빌드 타임에 HTML을 미리 만들어 가장 빠르지만 실시간 데이터에 한계가 있다. 블로그, 문서 사이트에 최적이다
 - Next.js는 페이지별로 CSR/SSR/SSG/ISR을 혼합 사용할 수 있어 현실적인 절충이 가능하다
+
+<Quiz client:visible section="05-frontend-evolution" />

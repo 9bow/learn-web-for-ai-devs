@@ -178,5 +178,29 @@
     ],
     "answer": 1,
     "explanation": "data는 JSON으로 직렬화하고 raw_data는 원문을 보낸다. EventSourceResponse·ServerSentEvent는 fastapi.sse에서 가져오며 구버전 StreamingResponse 방식과 구분한다."
+  },
+  {
+    "id": "q16",
+    "question": "이력에 ID 1부터 3까지 저장한 실습 서버에서 Last-Event-ID: 1로 다시 연결했다. 어떤 토큰 ID를 보내야 하는가?",
+    "options": [
+      "1, 2, 3",
+      "1만 전송",
+      "2, 3",
+      "3만 전송"
+    ],
+    "answer": 2,
+    "explanation": "실습 서버는 마지막 ID보다 큰 이벤트만 다시 보낸다. 헤더만으로 지난 응답이 복구되지는 않는다."
+  },
+  {
+    "id": "q17",
+    "question": "실습의 React 훅이 일부 응답을 받은 뒤 [DONE] 없이 연결이 끊겼다. 정리가 끝난 직후의 상태는?",
+    "options": [
+      "isStreaming과 completed가 모두 참이다",
+      "isStreaming은 참이고 completed는 거짓이다",
+      "isStreaming은 거짓이고 completed는 참이다",
+      "isStreaming과 completed가 모두 거짓이다"
+    ],
+    "answer": 3,
+    "explanation": "스트림을 정리하면 isStreaming은 거짓이 된다. 이 실습에서 completed는 [DONE]을 받은 경우에만 참이므로 부분 응답을 완성본으로 저장하면 안 된다."
   }
 ]

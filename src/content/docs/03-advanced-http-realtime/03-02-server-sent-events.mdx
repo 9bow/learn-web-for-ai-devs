@@ -13,7 +13,7 @@ estimated_minutes: 20
 references:
   - title: "WHATWG — Server-sent events"
     url: "https://html.spec.whatwg.org/multipage/server-sent-events.html"
-    accessed: "2026-04-14"
+    accessed: "2026-12-26"
   - title: "MDN Web Docs — Using server-sent events"
     url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events"
     accessed: "2026-04-14"
@@ -22,7 +22,7 @@ references:
     accessed: "2026-04-14"
   - title: "FastAPI Server-Sent Events"
     url: "https://fastapi.tiangolo.com/tutorial/server-sent-events/"
-    accessed: "2026-10-23"
+    accessed: "2026-12-26"
 ---
 
 ChatGPT가 단어를 하나씩 타이핑하듯 보여주는 경험을 본 적 있을 것이다. 그 뒤에는 WebSocket이 아니라 **Server-Sent Events(SSE)** 가 동작하고 있는 경우가 많다. SSE는 서버에서 클라이언트로만 데이터를 흘려보내는 단방향 스트림이다.
@@ -67,9 +67,9 @@ SSE의 강점 중 하나는 `EventSource`가 재연결을 자동으로 처리한
 ```text
 연결 끊김 감지
       ↓
-retry 값(기본 ~3초) 대기
+서버의 retry 값 또는 브라우저가 정한 시간만큼 대기
       ↓
-새 연결 시도 + Last-Event-ID 헤더 포함
+마지막 ID가 비어 있지 않으면 Last-Event-ID 헤더를 붙여 재연결
       ↓
 서버가 저장한 이벤트 이력에서 해당 ID 이후를 재전송하도록 구현
 ```
@@ -84,8 +84,8 @@ WebSocket은 재연결 로직을 애플리케이션 코드로 직접 구현해�
 서버→클라이언트 토큰     가능            가능
 클라이언트→서버 메시지   가능            불가 (HTTP POST 별도)
 HTTP 인프라 그대로       불가            가능
-nginx/CDN 프록시 호환    설정 필요       기본 동작
-자동 재연결             직접 구현       브라우저 내장
+nginx/CDN 프록시 호환    설정 필요       버퍼링 확인
+자동 재연결             직접 구현       EventSource에 내장
 프로토콜 업그레이드      필요            불필요
 구현 복잡도             높음            낮음
 ```
@@ -133,24 +133,45 @@ async def stream_response(body: dict):
 
 ## FastAPI 0.135.0 이후의 내장 SSE
 
-2026-10-23 공식 문서에는 `fastapi.sse`의 `EventSourceResponse`와 `ServerSentEvent`가 있다. 위 수동 프레이밍은 구버전 호환 패턴이다. 다음 예제는 FastAPI 0.135.0 이상이 필요하며, 이 교재의 구버전 실습 환경과 구분한다.
+2026-12-26 공식 문서에는 `fastapi.sse`의 `EventSourceResponse`와 `ServerSentEvent`가 있다. 위 수동 프레이밍은 구버전 호환 패턴이다. 다음 예제에는 FastAPI 0.135.0 이상이 필요하다.
 
 ```python
 from collections.abc import AsyncIterable
-from fastapi import FastAPI
+from typing import Annotated
+from fastapi import FastAPI, Header
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 app = FastAPI()
 
 @app.get("/events", response_class=EventSourceResponse)
-async def events() -> AsyncIterable[ServerSentEvent]:
-    yield ServerSentEvent(data={"token": "안녕"}, id="1")
+async def events(
+    last_event_id: Annotated[int | None, Header()] = None,
+) -> AsyncIterable[ServerSentEvent]:
+    history = ["안녕", "하세요", "!"]
+    for i, token in enumerate(history, start=1):
+        if last_event_id is None or i > last_event_id:
+            yield ServerSentEvent(data={"token": token}, id=str(i))
     yield ServerSentEvent(raw_data="[DONE]", event="done")
 ```
 
 `data`는 JSON으로 직렬화한다. `[DONE]` 같은 그대로의 텍스트에는 `raw_data`를 쓴다. 두 필드를 동시에 지정하지 않는다. 인증이 필요한 브라우저의 `EventSource`는 임의의 Authorization 헤더를 설정할 수 없으므로 쿠키 정책이나 fetch 클라이언트를 선택해야 한다.
 
+### 실습. 두 번째 이벤트부터 이어받기
+
+위 코드를 `main.py`에 저장하고 `uvicorn main:app`을 실행한다. 별도 터미널에서 두 응답의 ID를 비교한다.
+
+```bash
+curl -N http://127.0.0.1:8000/events
+curl -N -H 'Last-Event-ID: 1' http://127.0.0.1:8000/events
+```
+
+첫 응답에는 1, 2, 3이, 두 번째 응답에는 2, 3만 나온다. 이 예제는 정수 ID와 고정된 기록을 사용한다. 실제 모델을 처음부터 다시 실행하면 같은 답이 나온다는 보장이 없다. 생성 작업별로 결과를 저장하고 현재 사용자가 읽을 수 있는 작업인지 확인한 뒤 해당 ID 다음부터 보낸다.
+
+`/events`는 종료 신호의 이름을 `done`으로 지정했다. 브라우저에서는 `source.addEventListener("done", () => source.close())`로 종료한다. 연결만 닫으면 브라우저가 다시 연결할 수 있다. [HTML 표준](https://html.spec.whatwg.org/multipage/server-sent-events.html)에 따르면 서버가 새 연결 요청에 HTTP 204를 응답해도 재연결이 중지된다.
+
 ## 브라우저 EventSource 클라이언트
+
+아래 코드는 종료 신호도 기본 `message`로 받는 첫 번째 예제의 `/stream-get`에 연결한다.
 
 ```javascript
 const source = new EventSource("/stream-get");  // EventSource는 GET만 지원
@@ -165,12 +186,13 @@ source.addEventListener("message", (event) => {
 });
 
 source.addEventListener("error", () => {
-  // 네트워크 오류 시 브라우저가 자동 재연결 시도
-  console.log("연결 오류, 재연결 중...");
+  console.log(source.readyState === EventSource.CONNECTING
+    ? "연결 오류, 재연결 중..."
+    : "스트림이 종료되었습니다.");
 });
 ```
 
-`EventSource`는 GET 요청만 지원한다. POST 바디로 프롬프트를 보내야 하는 경우에는 `fetch` API로 응답 body를 읽는 방식을 사용한다. 이때 네트워크 청크가 SSE 이벤트 경계와 일치하지 않으므로 청크마다 단순 줄 분할하지 말고, 남은 버퍼를 보존하는 파서를 사용해야 한다.
+`EventSource`는 GET 요청만 지원한다. POST 바디로 프롬프트를 보내야 하는 경우에는 `fetch` API로 응답 body를 읽는 방식을 사용한다. 위 `/stream-get`은 ID를 보내지 않으므로 중간에 끊겼다가 재연결하면 처음부터 같은 내용이 다시 올 수 있다. 네트워크 청크가 SSE 이벤트 경계와 일치하지 않으므로 청크마다 단순 줄 분할하지 말고, 남은 버퍼를 보존하는 파서를 사용해야 한다.
 
 ## nginx 설정
 
@@ -188,7 +210,7 @@ location /stream {
 
 ## 핵심 정리
 
-- SSE는 `text/event-stream` 포맷의 HTTP 응답으로, `data:` / `id:` / `event:` / `retry:` 필드를 빈 줄로 구분한다
+- SSE는 `text/event-stream` 포맷의 HTTP 응답으로, `data:` / `id:` / `event:` / `retry:` 필드를 줄마다 쓰고 이벤트 사이에 빈 줄을 둔다
 - 브라우저 `EventSource`가 자동 재연결을 처리하므로 WebSocket 대비 구현이 단순하다
 - LLM 토큰 스트리밍은 단방향이므로 SSE가 WebSocket보다 적합하다
 - FastAPI의 수동 `StreamingResponse` 방식과 0.135.0 이후의 내장 SSE 방식을 버전에 맞춰 선택한다

@@ -22,6 +22,8 @@ references:
     accessed: "2026-04-14"
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 ## nginx 설정 파일 구조
 
 nginx의 설정은 블록(block) 단위로 계층을 이룹니다. `http` 블록 안에 `upstream`과 `server` 블록이 있고, `server` 안에 `location` 블록이 중첩됩니다.
@@ -239,3 +241,5 @@ sudo systemctl reload nginx
 - gzip은 JSON·CSS·JS의 전송량을 줄인다. 실제 절감량과 CPU 비용을 측정한다. 이미 압축된 이미지 파일은 제외한다.
 - `client_max_body_size`의 기본값은 1MB다. 파일 업로드 AI 서비스는 실제 필요한 최대 크기로 조정한다.
 - Let's Encrypt + Certbot으로 무료 SSL을 적용하고, `nginx -t` 후 `nginx -s reload`로 무중단 반영한다.
+
+<Quiz client:visible section="02-server-architecture" />

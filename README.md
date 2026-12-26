@@ -12,8 +12,8 @@ AI 모델 개발자를 위한 Web/HTTP 완전 정복 학습 사이트입니다. 
 
 - 10개 섹션
 - 47개 학습 챕터 + 홈 문서 1개
-- 10개 섹션별 퀴즈 JSON 데이터
-- Astro 6 + Starlight + React 기반
+- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트
+- Astro 7 + Starlight + React 기반
 - [TERMS.md](TERMS.md)의 용어 기준과 공식 근거 링크
 
 ## 커리큘럼

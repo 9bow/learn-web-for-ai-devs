@@ -31,6 +31,8 @@ references:
     accessed: "2026-10-23"
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 SQLite로 빠르게 시작했다면 언제 PostgreSQL로 넘어가야 할까? 너무 일찍 전환하면 불필요한 복잡도를 추가하고, 너무 늦으면 데이터 손실이나 장애가 발생할 수 있다.
 
 ## 전환 신호
@@ -244,3 +246,5 @@ CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);
 - **LIKE vs ILIKE, 불리언 처리 등 미묘한 차이를 확인한다** — 특히 대소문자 검색에 주의한다
 - **데이터 이전은 Alembic으로 스키마를 먼저 만들고, 스크립트로 데이터를 복사한다** — 순서가 중요하다
 - **pgvector는 PostgreSQL에서 벡터 유사도 검색을 가능하게 한다** — RAG 파이프라인에서 별도 벡터 DB 없이 활용할 수 있다
+
+<Quiz client:visible section="08-sqlite-and-orm" />

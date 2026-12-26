@@ -34,6 +34,8 @@ references:
     accessed: "2026-10-23"
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 LLM API에서 긴 응답의 대기 시간을 줄이고 싶다면 스트리밍이 유용하다. 다만 모든 요청에 반드시 필요한 것은 아니다. 짧은 결과, 배치 작업, 감사가 먼저 필요한 작업은 일반 응답이나 비동기 작업으로 처리할 수 있다. 이 챕터에서는 주요 API의 스트림 포맷을 분석하고, 직접 모델을 서빙할 때의 구현 패턴을 다룬다.
 
 ## OpenAI 스트리밍 포맷 분석
@@ -99,7 +101,7 @@ event: message_stop
 data: {"type":"message_stop"}
 ```
 
-OpenAI와 달리 `event:` 필드로 이벤트 유형을 구분하고, 각 단계(메시지 시작, 블록 시작, 델타, 블록 종료, 메시지 종료)를 명확하게 분리한다.
+위 Chat Completions 예제와 달리 `event:` 필드로 이벤트 유형을 구분하고, 각 단계(메시지 시작, 블록 시작, 델타, 블록 종료, 메시지 종료)를 명확하게 분리한다.
 
 두 예제 포맷에서 클라이언트가 구분해야 할 지점은 다음과 같다.
 
@@ -179,10 +181,11 @@ import { useState, useRef, useEffect } from "react";
 interface StreamState {
   text: string;
   isStreaming: boolean;
+  completed: boolean;
 }
 
 function useLLMStream() {
-  const [state, setState] = useState<StreamState>({ text: "", isStreaming: false });
+  const [state, setState] = useState<StreamState>({ text: "", isStreaming: false, completed: false });
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -193,7 +196,7 @@ function useLLMStream() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    setState({ text: "", isStreaming: true });
+    setState({ text: "", isStreaming: true, completed: false });
 
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
@@ -212,7 +215,7 @@ function useLLMStream() {
 
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) throw new Error("완료 신호 전에 연결이 끊겼습니다.");
 
         buffer += decoder.decode(value, { stream: true });
         let boundary;
@@ -226,9 +229,15 @@ function useLLMStream() {
             .join("\n");
 
           if (!data || abortRef.current !== controller) continue;
-          if (data === "[DONE]") return;
+          if (data === "[DONE]") {
+            setState((prev) => ({ ...prev, completed: true }));
+            return;
+          }
 
-          const { token } = JSON.parse(data);
+          const { token, error } = JSON.parse(data);
+          if (error || typeof token !== "string") {
+            throw new Error("생성 결과를 끝까지 받지 못했습니다.");
+          }
           setState((prev) => ({ ...prev, text: prev.text + token }));
         }
       }
@@ -283,7 +292,7 @@ worker가 지원할 때만 생성 중단 및 자원 회수
 ```text
 해결 방법:
 1. 스트리머도 내부 큐를 사용할 수 있으므로 최대 버퍼·생성 길이 제한
-2. 클라이언트 연결 끊김 즉시 생성 중단
+2. 연결 종료 감지 시 생성 작업에 취소 신호 전달
 3. 서버 측 최대 버퍼 크기 제한
 ```
 
@@ -296,13 +305,13 @@ async def generate_tokens_safe(prompt: str):
     try:
         async for chunk in generate_tokens(prompt):
             yield chunk
-    except Exception as e:
-        # SSE 스트림 중간에 오류를 전달하는 방법
-        error_payload = json.dumps({"error": str(e)}, ensure_ascii=False)
-        yield f"event: error\ndata: {error_payload}\n\n"
+    except Exception:
+        # 내부 예외 메시지는 브라우저로 보내지 않는다.
+        error_payload = json.dumps({"error": "generation_failed"})
+        yield f"event: generation_error\ndata: {error_payload}\n\n"
 ```
 
-스트림 중간에 오류가 발생해도 HTTP 상태 코드는 이미 200으로 전송된 상태다. `event: error` 이벤트로 클라이언트에 오류를 알리고 클라이언트가 이를 구독해 처리하도록 한다.
+실습에서는 위 함수로 기존 생성기를 감싸고 엔드포인트에서 `generate_tokens_safe(prompt)`를 호출한다. 토큰을 일부 전송한 뒤에는 이미 보낸 HTTP 200 상태를 바꿀 수 없다. `event: generation_error` 이벤트로 클라이언트에 오류를 알리고 브라우저의 연결 오류와 구분한다. 위 fetch 예제는 JSON의 `error` 필드를 검사한다. 완성본을 저장할 때는 `completed`가 참인지 확인한다. 취소하거나 종료 신호 없이 연결이 끊겨도 `isStreaming`은 거짓이 되므로 이 값만으로 성공을 판단할 수 없다.
 
 ## 핵심 정리
 
@@ -311,4 +320,6 @@ async def generate_tokens_safe(prompt: str):
 - HuggingFace `AsyncTextIteratorStreamer`와 별도 스레드로 동기 모델 추론을 비동기 스트림으로 변환한다
 - 브라우저에서 POST + 스트림은 `fetch` API로 `response.body.getReader()`를 사용하고, 네트워크 청크 경계를 넘는 SSE 이벤트를 버퍼링해 파싱한다
 - `AbortController`는 브라우저 연결을 취소한다. 모델 생성 중단은 서버와 worker가 협력적으로 구현해야 한다
-- 스트림 중간 오류는 HTTP 상태 코드 대신 `event: error` SSE 이벤트로 전달한다
+- 스트림 중간 오류는 HTTP 상태 코드 대신 `event: generation_error` SSE 이벤트로 전달한다
+
+<Quiz client:visible section="03-advanced-http-realtime" />

@@ -28,6 +28,8 @@ references:
     accessed: "2026-10-23"
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 개발 중에는 Vite dev server(5173)가 `/api`를 FastAPI(8000)로 프록시해 같은 출처로 호출했다. 브라우저가 8000 포트에 직접 접근할 때만 개발용 CORS를 허용한다. 프로덕션에서는 이 두 서버를 **nginx 하나** 뒤에 두어 동일 origin으로 만든다. CORS가 사라지고, 보안이 단순해지며, 클라이언트는 하나의 URL만 알면 된다.
 
 ## pnpm build: 정적 파일 생성
@@ -231,3 +233,5 @@ docker compose up --build
 - **`try_files $uri $uri/ /index.html`** 이 한 줄이 SPA 라우팅을 가능하게 한다.
 - **`location /api/`** 블록의 `proxy_pass`로 FastAPI와 단일 origin을 구성하면 CORS가 불필요해진다.
 - 멀티스테이지 Dockerfile + docker-compose로 로컬에서 프록시·앱·DB 볼륨의 연결을 재현한다. 공개 운영에는 TLS·인증·백업·이미지 고정과 자원 제한이 추가로 필요하다.
+
+<Quiz client:visible section="09-hands-on-fullstack" />

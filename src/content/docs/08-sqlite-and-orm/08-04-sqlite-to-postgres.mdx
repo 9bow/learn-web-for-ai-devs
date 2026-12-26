@@ -13,13 +13,13 @@ estimated_minutes: 20
 references:
   - title: "PostgreSQL 공식 문서"
     url: "https://www.postgresql.org/docs/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "pgvector GitHub"
     url: "https://github.com/pgvector/pgvector"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "SQLAlchemy PostgreSQL 방언"
     url: "https://docs.sqlalchemy.org/en/20/dialects/postgresql.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "SQLite Appropriate Uses"
     url: "https://www.sqlite.org/whentouse.html"
     accessed: "2026-10-23"
@@ -29,6 +29,9 @@ references:
   - title: "SQLite JSON Functions"
     url: "https://www.sqlite.org/json1.html"
     accessed: "2026-10-23"
+  - title: "SQLAlchemy SQLite dialect and pools"
+    url: "https://docs.sqlalchemy.org/en/20/dialects/sqlite.html"
+    accessed: "2026-10-05"
 ---
 
 import Quiz from '../../../components/learning/Quiz';
@@ -199,7 +202,7 @@ pip install pgvector sqlalchemy
 
 ```python
 # models.py — pgvector 사용
-# 먼저 해당 DB에서 CREATE EXTENSION vector를 실행할 권한과 확장 설치를 확인한다.
+# 서버에 확장을 설치한 뒤 권한이 있는 사용자가 대상 DB에서 CREATE EXTENSION IF NOT EXISTS vector; 를 실행한다.
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import Column, Integer, String, Text
 from database import Base
@@ -235,9 +238,11 @@ def search_similar(db: Session, query_embedding: list[float], top_k: int = 5):
 ```sql
 -- pgvector 인덱스 (대용량 데이터에서 ANN 검색)
 CREATE INDEX ON documents USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
--- 또는 HNSW (더 빠른 검색, 더 많은 메모리)
+-- 대안으로 HNSW 사용
 CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);
 ```
+
+두 인덱스는 같은 데이터로 검색 재현율(recall), 메모리 사용량, 쓰기 비용을 측정한 뒤 선택한다.
 
 ## 핵심 정리
 

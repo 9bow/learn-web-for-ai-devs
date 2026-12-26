@@ -13,10 +13,13 @@ estimated_minutes: 18
 references:
   - title: "MDN - History API"
     url: "https://developer.mozilla.org/ko/docs/Web/API/History_API"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "React Router 공식 문서"
-    url: "https://reactrouter.com/en/main"
-    accessed: "2026-04-14"
+    url: "https://reactrouter.com/start/declarative/installation"
+    accessed: "2026-10-05"
+  - title: "MDN - Web Components"
+    url: "https://developer.mozilla.org/en-US/docs/Web/API/Web_components"
+    accessed: "2026-12-26"
 ---
 
 ## 2004년 Gmail의 충격
@@ -73,7 +76,7 @@ window.addEventListener("popstate", (event) => {
 })
 ```
 
-React Router, Vue Router 등 모든 클라이언트 사이드 라우터가 내부적으로 이 API를 사용한다.
+BrowserRouter 같은 history 기반 라우터가 이 API를 사용합니다. hash 기반 라우팅도 별도 선택지입니다.
 
 ```jsx
 // React Router 사용 예시
@@ -96,6 +99,10 @@ function App() {
 ```
 
 클라이언트 라우터가 처리하는 링크는 전체 문서를 새로 요청하지 않는다. 데이터 API나 코드 청크의 네트워크 요청은 발생할 수 있다. `pushState()` 자체는 `popstate`를 발생시키지 않으므로 이동 직후 렌더링은 라우터가 별도로 수행한다.
+
+### 같은 UI를 여러 앱에서 재사용하려면
+
+추론 상태를 보여 주는 `<job-status>` 요소를 기존 HTML 페이지와 SPA에 함께 넣고 싶다고 하자. **웹 컴포넌트**(Web Components)를 쓰면 브라우저의 Custom Elements API로 직접 정의한 요소를 등록할 수 있다. 필요하면 Shadow DOM으로 내부 구조와 스타일도 분리한다. 이렇게 만든 요소는 React 없이도 쓸 수 있다. React 컴포넌트는 React가 렌더링하며 그 안에서 웹 컴포넌트를 사용할 수도 있다.
 
 ## SPA 아키텍처 전체 그림
 

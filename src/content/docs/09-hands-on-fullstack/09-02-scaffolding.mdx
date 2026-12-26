@@ -13,10 +13,10 @@ estimated_minutes: 25
 references:
   - title: "Vite 시작하기"
     url: "https://vitejs.dev/guide/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "FastAPI 설치"
     url: "https://fastapi.tiangolo.com/#installation"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Vite Getting Started"
     url: "https://vite.dev/guide/"
     accessed: "2026-10-23"
@@ -253,9 +253,11 @@ cd frontend && pnpm dev
 ## 핵심 정리
 
 - **백엔드와 프론트엔드는 독립 환경** — Python venv와 Node 환경을 분리 관리한다
-- **Vite 프록시로 개발 중 CORS 우회** — `vite.config.ts`의 `server.proxy`가 `/api` 요청을 FastAPI로 포워딩한다
+- **Vite 프록시로 브라우저에 동일 출처 API 제공** — `vite.config.ts`의 `server.proxy`가 `/api` 요청을 FastAPI로 포워딩한다
 - **`.env.example`로 환경 변수 문서화** — 실제 `.env`는 절대 커밋하지 않는다
 - **헬스 체크 엔드포인트 먼저** — `/api/health`로 배선이 올바른지 가장 먼저 확인한다
 - **단계별 검증** — 백엔드 → 프론트엔드 → nginx 순으로 각 레이어를 독립 검증한다
 
 다음 챕터에서 백엔드 전체 로직을 구현한다.
+
+이 예제는 `.env` 파일을 자동 로드하지 않습니다. 필요한 환경변수는 shell·Compose로 전달하거나 dotenv 로딩을 명시합니다. Vite의 VITE_ 변수는 브라우저 번들에 포함되므로 비밀을 넣지 않습니다.

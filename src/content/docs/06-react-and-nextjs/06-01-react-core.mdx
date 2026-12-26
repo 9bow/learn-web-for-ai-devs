@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "React 공식 문서 - Describing the UI"
     url: "https://react.dev/learn/describing-the-ui"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "React 공식 문서 - Rendering"
     url: "https://react.dev/learn/render-and-commit"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 AI 엔지니어가 웹 프론트엔드를 처음 접할 때 가장 먼저 만나는 것이 React다. React가 왜 생겼는지, 그 핵심 아이디어가 무엇인지를 이해하면 이후 Next.js, Server Components 같은 개념도 자연스럽게 따라온다.
@@ -109,8 +109,11 @@ JSX는 JavaScript 안에 HTML처럼 생긴 문법을 쓸 수 있게 해주는 �
 ```tsx
 // 개발자가 작성하는 JSX
 const element = <h1 className="title">안녕하세요</h1>
+```
 
-// 빌드 도구가 변환하는 결과 (React 17+ 기준)
+React 17 이상에서 사용할 수 있는 자동 JSX 변환을 적용하면 다음과 같은 코드가 만들어진다.
+
+```js
 import { jsx as _jsx } from 'react/jsx-runtime'
 const element = _jsx('h1', { className: 'title', children: '안녕하세요' })
 ```

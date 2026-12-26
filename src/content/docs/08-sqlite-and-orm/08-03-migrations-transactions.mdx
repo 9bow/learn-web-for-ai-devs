@@ -13,13 +13,16 @@ estimated_minutes: 20
 references:
   - title: "Alembic 공식 문서"
     url: "https://alembic.sqlalchemy.org/en/latest/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "SQLite EXPLAIN QUERY PLAN"
     url: "https://www.sqlite.org/eqp.html"
     accessed: "2026-10-23"
   - title: "Alembic Autogenerate Limitations"
     url: "https://alembic.sqlalchemy.org/en/latest/autogenerate.html"
     accessed: "2026-10-23"
+  - title: "FastAPI yield dependency scope"
+    url: "https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/"
+    accessed: "2026-10-05"
 ---
 
 `Base.metadata.create_all()` 은 개발 초기에 편리하지만, 프로덕션에서는 쓸 수 없다. 이미 데이터가 있는 테이블을 바꾸거나, 변경 이력을 관리하려면 마이그레이션 도구가 필요하다.
@@ -129,8 +132,8 @@ alembic upgrade head
 |------|------|
 | **Atomicity** | 부분 실패 없음 — 전체 성공 또는 전체 롤백 |
 | **Consistency** | 트랜잭션 전후 DB 제약 조건 유지 |
-| **Isolation** | 동시 트랜잭션이 서로 간섭하지 않음 |
-| **Durability** | commit 후 데이터는 영구 보존 |
+| **Isolation** | 격리 수준에 따라 동시 작업에서 보이는 현상이 달라짐 |
+| **Durability** | 설정한 내구성 조건에서 commit 결과 보존 |
 
 ```python
 from sqlalchemy.orm import Session
@@ -251,3 +254,4 @@ for row in plan:
 - **트랜잭션은 원자성을 보장한다** — 중간에 실패하면 `rollback()` 으로 이전 상태로 돌아간다
 - **자주 조회하는 컬럼에 인덱스를 추가한다** — 외래 키, WHERE 조건, ORDER BY 컬럼이 주요 대상이다
 - **EXPLAIN QUERY PLAN으로 인덱스 사용 여부를 확인한다** — `SCAN` 이 나오면 인덱스를 검토한다
+- **삭제한 데이터는 `downgrade`만으로 복구되지 않는다.** 파괴적 변경 전에 백업 복원이나 후속 마이그레이션으로 문제를 바로잡는 절차를 준비한다.

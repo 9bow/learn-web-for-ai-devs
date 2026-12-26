@@ -13,13 +13,13 @@ estimated_minutes: 40
 references:
   - title: "React useEffect"
     url: "https://react.dev/reference/react/useEffect"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "TypeScript Fetch API"
     url: "https://www.typescriptlang.org/docs/handbook/2/types-from-types.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
-프론트엔드는 다섯 파일로 구성된다. `api.ts` 가 서버와 대화하고, 컴포넌트들은 그 결과를 화면에 표시한다.
+프론트엔드는 `main.tsx`를 포함해 여섯 파일로 구성된다. `api.ts`가 서버와 대화하고, 컴포넌트들은 그 결과를 화면에 표시한다.
 
 ```text
 ┌──────────────┐  요청/응답  ┌──────────┐  JSON  ┌──────────┐
@@ -367,5 +367,7 @@ App (todos 상태)
 ```
 
 서버 상태는 `App` 의 `todos` 배열이 단일 출처(single source of truth)가 된다. 변경이 생기면 배열을 새 객체로 교체해 React가 리렌더링하도록 한다.
+
+서버는 최신 100개까지 반환한다. 이 앱은 서버 응답 후 UI를 바꾸며, 낙관적 업데이트를 사용하지 않는다. 토글 요청을 여러 번 보내면 상태가 다시 반전되므로 중복 클릭과 자동 재시도 정책을 점검한다.
 
 다음 챕터에서 Claude Code를 활용해 이 앱을 더 효율적으로 개발하는 팁을 배운다.

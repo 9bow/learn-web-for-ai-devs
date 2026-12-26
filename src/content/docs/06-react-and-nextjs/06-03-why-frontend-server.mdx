@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "Next.js 공식 문서 - Rendering"
     url: "https://nextjs.org/docs/app/building-your-application/rendering"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "web.dev - Rendering on the Web"
     url: "https://web.dev/rendering-on-the-web/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 React로 만든 앱은 처음에 순수 SPA(Single Page Application)로 배포했다. 정적 파일(HTML, JS, CSS)을 S3나 CDN에 올리면 끝이었다. 그러나 이 방식에는 두 가지 근본적인 문제가 있었다.
@@ -150,8 +150,8 @@ AI 모델을 FastAPI로 서빙할 때 Next.js가 항상 필요한 것은 아니�
   → Next.js + FastAPI 분리 구조
 
 시나리오 C: 빠른 프로토타입
-  → Gradio, Streamlit — Python MPA
-  → Node 서버 없이 FastAPI 하나로 해결
+  → Gradio, Streamlit 같은 Python UI 도구
+  → 각 UI 도구의 서버로 실행하며 FastAPI 통합 여부는 별도 확인
 ```
 
 이 커리큘럼의 실습(섹션 09)은 시나리오 A다. nginx + Vite 빌드 + FastAPI 조합으로, Next.js 없이 완전한 풀스택 구조를 만든다. Next.js는 SEO와 성능 요구사항이 생길 때 도입한다.
@@ -164,3 +164,5 @@ AI 모델을 FastAPI로 서빙할 때 Next.js가 항상 필요한 것은 아니�
 - **Hydration은 정적 HTML에 인터랙션을 연결하는 과정이다** — SSR 이후 React가 DOM을 인수받는다
 - **Next.js는 BFF 역할을 한다** — FastAPI가 AI/ML 로직을 처리하는 동안 Next.js는 렌더링을 담당한다
 - **AI 서비스 특성에 따라 선택한다** — 내부 대시보드는 CSR, 공개 서비스는 SSR/SSG가 적합하다
+
+Google은 JavaScript를 렌더링할 수 있지만 렌더 대기·실패를 고려해야 합니다. SSG나 Next.js static export는 배포 후 Node 서버가 필요하지 않습니다. SSR은 지원되는 JavaScript 런타임에서 동작하며 Node만이 가능한 런타임은 아닙니다.

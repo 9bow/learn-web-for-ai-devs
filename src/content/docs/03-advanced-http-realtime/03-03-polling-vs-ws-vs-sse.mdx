@@ -13,13 +13,13 @@ estimated_minutes: 18
 references:
   - title: "MDN Web Docs — Long polling"
     url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "RFC 6202 — Known Issues and Best Practices for the Use of Long Polling and Streaming"
     url: "https://datatracker.ietf.org/doc/html/rfc6202"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "WHATWG — Server-sent events"
     url: "https://html.spec.whatwg.org/multipage/server-sent-events.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 실시간처럼 보이는 웹 기능은 실제로 여러 다른 메커니즘으로 구현된다. "서버가 클라이언트에 데이터를 보낸다"는 같은 목표를 달성하는 방법이 Short Polling부터 WebSocket까지 다양하게 존재하며, 선택에 따라 인프라 복잡도와 사용자 경험이 크게 달라진다.
@@ -94,8 +94,8 @@ references:
 | 프로토콜 | HTTP | HTTP | HTTP | WS |
 | 연결 오버헤드 | 높음 | 중간 | 낮음 | 낮음 |
 | HTTP 헤더 반복 | 매번 | 매번 | 최초 1회 | 최초 1회 |
-| 프록시 호환성 | 완벽 | 완벽 | 대부분 | 설정 필요 |
-| CDN 통과 | 완벽 | 완벽 | 대부분 | 제한적 |
+| 프록시 호환성 | 요청 제한 확인 | 유휴 시간 확인 | 버퍼링 확인 | WS 지원 확인 |
+| CDN 통과 | 정책 확인 | 시간 제한 확인 | 스트리밍 정책 확인 | 지원 여부 확인 |
 | 자동 재연결 | 직접 구현 | 직접 구현 | EventSource 내장, fetch는 직접 구현 | 직접 구현 |
 | 지연(Latency) | 폴링 주기에 영향 | 연결·이벤트에 따라 측정 | 버퍼링·네트워크에 따라 측정 | 네트워크·구현에 따라 측정 |
 | 구현 복잡도 | 낮음 | 중간 | 낮음 | 높음 |

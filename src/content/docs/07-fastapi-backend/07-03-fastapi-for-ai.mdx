@@ -6,20 +6,20 @@ sidebar:
 learning_objectives:
   - "모델을 싱글턴으로 로드해 요청마다 재초기화를 피한다"
   - "StreamingResponse로 LLM 토큰을 실시간 전송한다"
-  - "BackgroundTasks로 긴 추론을 비동기 처리한다"
+  - "BackgroundTasks 데모와 내구성 있는 작업 큐를 구분한다"
 prerequisites:
   - "07-02-fastapi-overview"
 estimated_minutes: 25
 references:
   - title: "FastAPI — Bigger Applications"
     url: "https://fastapi.tiangolo.com/tutorial/bigger-applications/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "FastAPI — Background Tasks"
     url: "https://fastapi.tiangolo.com/tutorial/background-tasks/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "FastAPI — StreamingResponse"
     url: "https://fastapi.tiangolo.com/advanced/custom-response/#streamingresponse"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "FastAPI Background Tasks Caveat"
     url: "https://fastapi.tiangolo.com/tutorial/background-tasks/#caveat"
     accessed: "2026-10-23"
@@ -127,17 +127,55 @@ def predict(
 
 ## LLM 토큰 스트리밍
 
-ChatGPT처럼 토큰을 생성되는 즉시 전송하려면 `StreamingResponse`를 쓴다.
+먼저 모델을 설치하지 않고 응답 형식을 확인한다. 아래 예제를 별도 `main.py`로 저장해 `uvicorn main:app`으로 실행한다. 입력과 무관하게 같은 토큰을 돌려주므로 연결과 파싱을 각각 검사할 수 있다.
 
 ```python
+import asyncio
+import json
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from transformers import AutoTokenizer, AutoModelForCausalLM
-import torch
-from typing import Iterator
+
+app = FastAPI()
+
+async def token_stream(prompt: str):
+    for token in ["안녕", "하세요", "!"]:
+        yield f"data: {json.dumps({'token': token}, ensure_ascii=False)}\n\n"
+        await asyncio.sleep(0.05)
+    yield "data: [DONE]\n\n"
+
+@app.post("/generate")
+async def generate(prompt: str):
+    return StreamingResponse(token_stream(prompt), media_type="text/event-stream",
+                             headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
+```
+
+이 엔드포인트는 POST를 받는다. 브라우저의 `EventSource`는 GET 전용이므로 `fetch` 또는 `httpx`로 읽는다. 여기서는 공개 가능한 짧은 예시 문구만 쿼리로 보낸다. 실제 사용자 입력은 03-05처럼 요청 본문에 담는다.
+
+```python
+import httpx
 import json
 
-def token_stream(prompt: str) -> Iterator[str]:
+with httpx.Client() as client:
+    with client.stream("POST", "http://localhost:8000/generate",
+                       params={"prompt": "FastAPI는"}) as response:
+        response.raise_for_status()
+        for line in response.iter_lines():
+            if line == "data: [DONE]":
+                break
+            if line.startswith("data: "):
+                print(json.loads(line[6:])["token"], end="", flush=True)
+```
+
+### 모델 연결 시 달라지는 부분
+
+다음은 앞의 고정 응답 대신 실제 모델의 토큰을 순서대로 내보내는 원리를 보이는 발췌다. `ml_models["tokenizer"]`와 `ml_models["llm"]`을 별도로 준비하고 응답에 `model_token_stream(prompt)`를 넘긴다.
+
+```python
+import json
+import torch
+from typing import Iterator
+
+def model_token_stream(prompt: str) -> Iterator[str]:
     """토큰을 생성할 때마다 Server-Sent Events 형식으로 전송"""
     tokenizer = ml_models["tokenizer"]
     model = ml_models["llm"]
@@ -158,34 +196,10 @@ def token_stream(prompt: str) -> Iterator[str]:
 
             if next_token_id.item() == tokenizer.eos_token_id:
                 break
-
     yield "data: [DONE]\n\n"
-
-@app.post("/generate")
-async def generate(prompt: str):
-    return StreamingResponse(
-        token_stream(prompt),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",  # nginx 버퍼링 비활성화
-        },
-    )
 ```
 
-위 수동 토큰 루프는 원리를 설명하는 발췌이며 `ml_models["tokenizer"]`와 `ml_models["llm"]`를 별도로 준비해야 한다. 동기 iterator는 StreamingResponse가 스레드풀에서 소비한다. 실전 생성에는 03-05의 스트리머·취소·동시성 제한을 사용한다. POST 엔드포인트는 브라우저 EventSource로 직접 호출할 수 없으므로 fetch 또는 httpx로 읽는다.
-
-```python
-# Python 클라이언트 예제
-import httpx
-
-with httpx.Client() as client:
-    with client.stream("POST", "http://localhost:8000/generate",
-                       params={"prompt": "FastAPI는"}) as response:
-        for line in response.iter_lines():
-            if line.startswith("data: ") and not line.endswith("[DONE]"):
-                print(__import__("json").loads(line[6:])["token"], end="", flush=True)
-```
+`StreamingResponse`는 동기 iterator를 스레드풀에서 소비한다. 동기 모델 호출을 `async` 제너레이터에서 직접 반복하면 이벤트 루프가 막힌다. 실제 서비스에서는 03-05의 비동기 스트리머와 취소 처리, 동시성 제한 또는 별도 모델 서버를 검토한다.
 
 ## BackgroundTasks로 긴 추론 처리
 
@@ -205,8 +219,8 @@ def run_inference(job_id: str, text: str) -> None:
         model = ml_models["heavy_model"]
         result = model(text)
         job_store[job_id] = {"status": "done", "result": result}
-    except Exception as e:
-        job_store[job_id] = {"status": "error", "detail": str(e)}
+    except Exception:
+        job_store[job_id] = {"status": "error", "detail": "inference_failed"}
 
 @app.post("/jobs", status_code=202)
 async def submit_job(text: str, background_tasks: BackgroundTasks):
@@ -222,7 +236,7 @@ async def get_job(job_id: str):
     return job_store[job_id]
 ```
 
-위 BackgroundTasks 예제는 단일 프로세스 데모다. 응답을 보낸 뒤 같은 앱 프로세스에서 실행하므로 재시작 시 작업이 사라지고 다른 워커는 `job_store`를 공유하지 않는다. CPU·GPU 작업의 지속성·재시도·분산 처리가 필요하면 Celery 같은 별도 큐·worker를 사용한다.
+위 BackgroundTasks 예제는 작업 조회 시 소유자 인가를 생략한 단일 사용자·단일 프로세스 데모다. 응답을 보낸 뒤 같은 앱 프로세스에서 실행하므로 재시작 시 작업이 사라지고 다른 워커는 `job_store`를 공유하지 않는다. CPU·GPU 작업의 지속성·재시도·분산 처리가 필요하면 Celery 같은 별도 큐·worker를 사용한다.
 
 ## FastAPI vs Flask — ML 서빙 관점 비교
 
@@ -240,4 +254,4 @@ async def get_job(job_id: str):
 - **모델은 `lifespan`에서 한 번만 로드** — 요청마다 재로드는 치명적 성능 저하다
 - **Pydantic으로 ML 입력 스키마 정의** — 유효성 검사와 문서화를 동시에 해결한다
 - **`StreamingResponse`로 LLM 토큰 스트리밍** — `text/event-stream`과 SSE 형식을 사용한다
-- **`BackgroundTasks`로 무거운 추론 분리** — 즉시 202를 반환하고 폴링으로 결과를 확인한다
+- **`BackgroundTasks` 데모와 작업 큐 구분** — 즉시 202를 반환하고 폴링으로 결과를 확인한다

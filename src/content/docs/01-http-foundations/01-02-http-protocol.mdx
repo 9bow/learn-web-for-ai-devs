@@ -13,13 +13,13 @@ estimated_minutes: 25
 references:
   - title: "MDN Web Docs: HTTP Messages"
     url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Messages"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "RFC 9110: HTTP Semantics"
     url: "https://datatracker.ietf.org/doc/html/rfc9110"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "MDN Web Docs: HTTP response status codes"
     url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 ## HTTP의 의미와 전송 형식을 구분한다
@@ -148,7 +148,7 @@ async def update_config(model_id: str, config: ConfigUpdate):
 | `202 Accepted` | 수락됨 (처리 중) | 비동기 추론 요청 접수 |
 | `204 No Content` | 성공, 바디 없음 | DELETE 완료 후 |
 
-모델 추론이 오래 걸릴 때 `202 Accepted`를 반환하고 나중에 결과를 폴링(polling)하는 패턴을 Replicate가 사용합니다.
+07-03의 작업 API는 `202 Accepted`와 작업 ID를 반환합니다. 클라이언트는 이 ID로 처리 상태를 주기적으로 조회합니다. [Replicate의 비동기 예측](https://replicate.com/docs/topics/predictions/create-a-prediction)에서도 이런 폴링(polling) 방식을 사용할 수 있습니다.
 
 ### 3xx: 리다이렉션
 
@@ -166,7 +166,7 @@ async def update_config(model_id: str, config: ConfigUpdate):
 |------|------|-------------|
 | `400 Bad Request` | 잘못된 요청 형식 | JSON 파싱 실패, 필드 누락 |
 | `401 Unauthorized` | 인증 필요 | API 키 없음 |
-| `403 Forbidden` | 권한 없음 | 다른 사용자의 모델 접근 시도 |
+| `403 Forbidden` | 서버가 요청 처리를 거부함 | 다른 사용자의 모델 접근 시도 |
 | `404 Not Found` | 리소스 없음 | 존재하지 않는 model_id |
 | `422 Unprocessable Content` | 유효성 검사 실패 | FastAPI 기본 오류 |
 | `429 Too Many Requests` | 요청 한도 초과 | API Rate Limit 초과 |

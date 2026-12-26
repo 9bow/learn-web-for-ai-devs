@@ -13,13 +13,16 @@ estimated_minutes: 20
 references:
   - title: "nginx — Beginner's Guide"
     url: "https://nginx.org/en/docs/beginners_guide.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "nginx — ngx_http_proxy_module"
     url: "https://nginx.org/en/docs/http/ngx_http_proxy_module.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "MDN Web Docs — Static vs Dynamic sites"
     url: "https://developer.mozilla.org/en-US/docs/Learn/Server-side/First_steps/Client-Server_overview"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
+  - title: "Microsoft Azure Architecture Center - API gateways"
+    url: "https://learn.microsoft.com/en-us/azure/architecture/microservices/design/gateway"
+    accessed: "2026-12-26"
 ---
 
 ## 정적 콘텐츠란 무엇인가
@@ -98,6 +101,8 @@ async def chat(request: ChatRequest, db: AsyncSession = Depends(get_async_db)):
 ```
 
 AI 서비스에서 nginx는 리버스 프록시로 동작합니다. 단일 도메인(`api.example.com`)으로 들어오는 요청을 정적 파일 서버와 FastAPI 서버로 분기합니다.
+
+추론과 작업 이력 조회를 별도 서비스로 나누면 브라우저가 두 서비스의 주소를 모두 알아야 할까요? **API 게이트웨이**(API Gateway)를 두면 하나의 주소로 요청을 받아 `/predict`와 `/history`를 각각 담당 서비스로 보낼 수 있습니다. 인증과 요청 빈도 제한도 이곳에서 공통으로 처리할 수 있습니다. 작업 이력이 요청자 소유인지는 해당 서비스에서도 확인해야 합니다.
 
 ## nginx location 블록으로 라우팅
 

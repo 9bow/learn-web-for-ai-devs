@@ -13,13 +13,13 @@ estimated_minutes: 20
 references:
   - title: "FastAPI 공식 문서"
     url: "https://fastapi.tiangolo.com"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Pydantic 공식 문서"
     url: "https://docs.pydantic.dev"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "ASGI 스펙"
     url: "https://asgi.readthedocs.io/en/latest/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 FastAPI는 2018년 Sebastián Ramírez가 만든 Python 웹 프레임워크다. Flask나 Django보다 훨씬 나중에 나왔지만, AI/ML 서비스 영역에서 빠르게 사실상의 표준이 되었다. 이유는 세 가지다: **비동기 네이티브**, **타입 기반 유효성 검사**, **자동 문서화**.
@@ -83,7 +83,7 @@ class Item(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     price: float = Field(..., gt=0)
     description: Optional[str] = None
-    tags: list[str] = []
+    tags: list[str] = Field(default_factory=list)
 
     @field_validator("name")
     @classmethod
@@ -110,7 +110,7 @@ Content-Type: application/json
 ```
 
 ```http
-HTTP/1.1 422 Unprocessable Entity
+HTTP/1.1 422 Unprocessable Content
 
 {
   "detail": [
@@ -227,3 +227,5 @@ uvicorn main:app --reload
 - **Pydantic 통합** — 타입 힌트만으로 유효성 검사와 JSON 스키마를 동시에 얻는다
 - **자동 문서화** — `/docs`와 `/redoc`이 코드와 항상 동기화된 상태로 제공된다
 - **의존성 주입** — `Depends`로 인증, DB, 설정을 핸들러에 깔끔하게 주입한다
+
+여러 필드의 관계는 `model_validator(mode="after")`로 검사합니다. 동시 추론 제한은 입장 큐·timeout·취소·메모리 예산을 함께 설정하며 lifespan은 워커 프로세스마다 실행됩니다. Django도 ASGI를 지원하므로 WSGI에만 한정하지 않습니다.

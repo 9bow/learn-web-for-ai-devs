@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "RFC 9110: HTTP Semantics"
     url: "https://datatracker.ietf.org/doc/html/rfc9110"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "OpenAPI Specification 3.1.1"
     url: "https://spec.openapis.org/oas/v3.1.1.html"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
 ---
 
 REST(Representational State Transfer)는 HTTP를 최대한 활용하는 API 아키텍처 스타일이다. "REST하다"는 표현은 종종 남용되지만, 핵심 원칙은 명확하다. AI 모델을 서비스할 때도 이 원칙을 따르면 클라이언트 코드가 예측 가능해지고 유지보수가 쉬워진다.
@@ -88,10 +88,10 @@ Content-Type: application/json
 201 Created      — 리소스 생성 완료
 204 No Content   — 성공했지만 반환할 본문 없음 (DELETE)
 400 Bad Request  — 클라이언트 요청 오류 (유효성 검사 실패)
-401 Unauthorized — 인증 필요
-403 Forbidden    — 인증은 됐지만 권한 없음
+401 Unauthorized — 유효한 인증 정보가 없음
+403 Forbidden    — 서버가 처리를 거부함 (예: 접근 권한 부족)
 404 Not Found    — 리소스 없음
-422 Unprocessable Entity — 형식은 맞지만 의미상 오류 (FastAPI 기본값)
+422 Unprocessable Content — 형식은 맞지만 의미상 오류 (FastAPI 기본값)
 500 Internal Server Error — 서버 오류
 ```
 

@@ -11,15 +11,18 @@ prerequisites:
   - "04-01-vertical-vs-horizontal"
 estimated_minutes: 20
 references:
+  - title: "nginx upstream keepalive"
+    url: "https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive"
+    accessed: "2026-12-26"
   - title: "nginx — Load Balancing"
     url: "https://docs.nginx.com/nginx/admin-guide/load-balancer/http-load-balancer/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "AWS — Elastic Load Balancing features"
     url: "https://aws.amazon.com/elasticloadbalancing/features/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "HAProxy — The Load Balancer"
     url: "https://www.haproxy.org/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "AWS Network Load Balancer Listeners"
     url: "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html"
     accessed: "2026-10-23"
@@ -80,7 +83,7 @@ HTTP까지 파싱한다. URL 경로, 헤더, 쿠키, 요청 바디를 읽고 라
 | 항목 | L4 | L7 |
 |------|----|----|
 | 동작 레이어 | TCP/UDP | HTTP/HTTPS |
-| 처리 속도 | 매우 빠름 | L4 대비 느림 (파싱 비용) |
+| 처리 비용 | 전송 계층 중심 | HTTP 파싱·정책 비용, 실제 측정 필요 |
 | TLS 종료 | 제품·listener에 따라 가능 | 가능 |
 | URL 기반 라우팅 | 불가 | 가능 |
 | Sticky Session | IP Hash만 | 쿠키 기반 |
@@ -139,7 +142,7 @@ upstream api_servers {
     server api2:8000 weight=3;
     server api3:8000 weight=1;  # 낮은 사양 서버
 
-    keepalive 32;  # 업스트림 연결 재사용
+    keepalive 32;  # 워커별 유휴 연결을 최대 32개 보관한다. 활성 연결 수 제한은 별도다.
 }
 
 upstream model_servers {

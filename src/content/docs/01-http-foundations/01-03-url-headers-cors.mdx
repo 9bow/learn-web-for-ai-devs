@@ -14,13 +14,13 @@ estimated_minutes: 25
 references:
   - title: "MDN Web Docs: What is a URL?"
     url: "https://developer.mozilla.org/en-US/docs/Learn/Common_questions/Web_mechanics/What_is_a_URL"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "MDN Web Docs: Cross-Origin Resource Sharing (CORS)"
     url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "MDN Web Docs: HTTP Headers"
     url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 ## URL 해부학
@@ -115,7 +115,7 @@ HTTP는 기본적으로 **무상태(stateless)** 프로토콜입니다. 각 요�
 
 | 저장소 | 만료 | 서버 전송 | 용량 | 주 용도 |
 |--------|------|-----------|------|---------|
-| **쿠키** | 설정 가능 | 자동 (같은 도메인) | ~4KB | 세션 ID, 인증 토큰 |
+| **쿠키** | 설정 가능 | 자동 (쿠키의 Domain·Path·Secure·SameSite 조건을 만족할 때) | ~4KB | 세션 ID, 인증 토큰 |
 | **localStorage** | 영구 | 수동 | ~5MB | 사용자 설정, 캐시 |
 | **sessionStorage** | 탭 닫을 때 | 수동 | ~5MB | 임시 폼 데이터 |
 
@@ -196,7 +196,7 @@ app.add_middleware(
 )
 ```
 
-`allow_origins=["*"]`는 모든 출처를 허용합니다. 개발 중에는 편하지만 프로덕션에서는 명시적으로 허용할 도메인을 지정해야 합니다.
+공개 비인증 API는 `*`를 사용할 수 있습니다. 쿠키 등 credentials를 허용하는 API는 출처·메서드·헤더를 명시하고 인가를 별도로 적용합니다.
 
 ### CORS는 브라우저 정책이다
 

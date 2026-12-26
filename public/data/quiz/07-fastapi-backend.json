@@ -73,7 +73,7 @@
   },
   {
     "id": "q7",
-    "question": "JWT(JSON Web Token)의 세 부분은 무엇인가?",
+    "question": "실습에서 HS256으로 서명한 JWT를 점으로 구분하면 어떤 세 부분이 나오는가?",
     "options": [
       "Username, Password, Expiry",
       "Header, Payload, Signature",
@@ -81,7 +81,7 @@
       "Public Key, Private Key, Certificate"
     ],
     "answer": 1,
-    "explanation": "JWT는 Header(알고리즘, 토큰 타입), Payload(클레임: 사용자 ID, 만료 시간 등), Signature(Header+Payload를 secret key로 서명한 값) 세 부분으로 구성된다. 점(.)으로 구분하며 Base64URL 인코딩되어 있다. Signature로 위변조를 검증한다."
+    "explanation": "실습의 JWT는 점으로 구분한 헤더, 페이로드, 서명으로 구성된다. 페이로드는 Base64URL로 인코딩되어 있어 읽을 수 있다. 서명 외에 만료 시간, 발급자와 대상 서비스 등도 검증한다."
   },
   {
     "id": "q8",
@@ -97,7 +97,7 @@
   },
   {
     "id": "q9",
-    "question": "HTTP 상태 코드 422 Unprocessable Content가 FastAPI에서 반환되는 상황은?",
+    "question": "HTTP 상태 코드 422 Unprocessable Content가 FastAPI에서 반환되는 대표 상황은?",
     "options": [
       "인증 토큰이 만료된 경우",
       "요청 URL이 존재하지 않는 경우",
@@ -153,7 +153,7 @@
       "JSON 직렬화 형식을 커스터마이즈할 때"
     ],
     "answer": 1,
-    "explanation": "model_validator(mode=\"after\")는 여러 필드가 검증된 모델의 관계를 검사하기에 적합하다. field_validator도 ValidationInfo로 앞서 검증한 필드를 읽을 수 있으므로 필드 간 검증이 절대 불가능하다고 단정하지 않는다."
+    "explanation": "model_validator는 여러 필드의 관계나 모델 전체 규칙을 검증합니다. field_validator도 ValidationInfo.data로 이미 검증된 필드를 읽을 수 있으므로 여러 필드 검증이 무조건 불가능한 것은 아닙니다. 필드 순서 의존성이 없는 모델 전체 규칙은 model_validator가 명확합니다."
   },
   {
     "id": "q14",

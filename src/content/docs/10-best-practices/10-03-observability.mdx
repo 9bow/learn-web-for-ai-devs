@@ -11,18 +11,21 @@ prerequisites:
   - "10-02-performance"
 estimated_minutes: 20
 references:
+  - title: "Prometheus histogram_quantile"
+    url: "https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile"
+    accessed: "2026-12-26"
   - title: "OpenTelemetry Python 문서"
     url: "https://opentelemetry.io/docs/languages/python/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Prometheus 공식 문서"
     url: "https://prometheus.io/docs/introduction/overview/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "structlog 문서"
     url: "https://www.structlog.org/en/stable/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "OpenTelemetry Semantic Conventions"
     url: "https://opentelemetry.io/docs/specs/semconv/"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "Prometheus Instrumentation Labels"
     url: "https://prometheus.io/docs/practices/instrumentation/"
     accessed: "2026-10-23"
@@ -83,7 +86,7 @@ async def create_todo(todo: TodoCreate, db: AsyncSession = Depends(get_db)):
         logger.info("todo.create.success", todo_id=result.id)
         return result
     except Exception as e:
-        logger.error("todo.create.failed", error=str(e), exc_info=True)
+        logger.error("todo.create.failed", request_id=request_id, error_type=type(e).__name__)
         raise
 ```
 
@@ -106,6 +109,7 @@ async def create_todo(todo: TodoCreate, db: AsyncSession = Depends(get_db)):
 메트릭은 시계열 수치 데이터다. "초당 요청 수", "에러율", "응답 시간 p99" 같은 수치를 지속적으로 수집한다.
 
 ```python
+import asyncio
 from prometheus_client import Counter, Histogram, Gauge, make_asgi_app
 from fastapi import FastAPI, Request
 
@@ -128,7 +132,8 @@ ML_INFERENCE_DURATION = Histogram(
 )
 ACTIVE_CONNECTIONS = Gauge("active_connections", "Active WebSocket connections")
 
-# Prometheus 스크랩 엔드포인트 추가
+# 별도 예제. 기존 앱에 붙이는 경우에는 해당 app을 그대로 사용한다.
+app = FastAPI()
 metrics_app = make_asgi_app()
 app.mount("/metrics", metrics_app)
 
@@ -154,12 +159,14 @@ async def metrics_middleware(request: Request, call_next):
 
 label에는 실제 `/todos/123` 대신 `/todos/{todo_id}` 같은 route template을 쓴다. 사용자 ID·원문·무한한 URL을 넣으면 시계열 수가 계속 늘어난다. 위 middleware 시간은 스트림 전체 소비 시간이 아니라 응답 헤더 준비까지의 시간이다. 스트림 완료·첫 토큰 시간은 별도로 계측한다. 여러 프로세스에서는 client_python의 multiprocess 모드 또는 프로세스별 수집을 구성해야 한다.
 
+위 예제의 Counter는 요청 수를 누적한다. Histogram은 응답 시간이 각 구간의 상한 이하였던 횟수를 누적한다. Prometheus에서 `histogram_quantile`로 95번째 백분위수(p95)를 추정할 때는 구간 경계에 따라 오차가 생긴다.
+
 ML 추론 시간 측정:
 ```python
 @app.post("/api/predict")
 async def predict(request: PredictRequest):
     with ML_INFERENCE_DURATION.labels(model_name="classifier").time():
-        result = model.predict(request.text)
+        result = await asyncio.to_thread(model.predict, request.text)
     return {"result": result}
 ```
 
@@ -174,6 +181,7 @@ pip install opentelemetry-sdk opentelemetry-instrumentation-fastapi opentelemetr
 ```
 
 ```python
+import asyncio
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -199,7 +207,7 @@ async def predict(request: PredictRequest):
     with tracer.start_as_current_span("ml.inference") as span:
         span.set_attribute("model.name", "classifier")
         span.set_attribute("input.length", len(request.text))
-        result = model.predict(request.text)
+        result = await asyncio.to_thread(model.predict, request.text)
         span.set_attribute("app.prediction.completed", True)
     return {"result": result}
 ```
@@ -267,3 +275,4 @@ scrape_configs:
 - **메트릭** — Prometheus Counter/Histogram으로 요청 수, 응답 시간, ML 추론 시간을 수치로 측정한다. `/metrics` 엔드포인트 하나로 Grafana 대시보드까지 연결된다.
 - **트레이싱** — OpenTelemetry로 FastAPI + SQLAlchemy를 자동 계측하면 요청별 타임라인을 Jaeger에서 확인할 수 있다.
 - 세 기둥을 함께 써야 "에러 → 어떤 요청? → 어디서 느림? → 어떤 데이터?"까지 빠르게 추적할 수 있다.
+- Jaeger 2.22의 기본 all-in-one 설정은 별도 YAML 없이 메모리 저장소를 사용한다. 설정을 바꾸려면 `jaeger-config.yaml`을 `/jaeger/config.yaml`로 마운트하고 `--config /jaeger/config.yaml`로 지정한다. `http://` 예제는 신뢰된 로컬 네트워크용이다. 외부 전송에는 TLS와 접근 통제를 적용하고 HTTP와 GenAI 계측 규약의 안정성·버전을 기록한다.

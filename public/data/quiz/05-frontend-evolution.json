@@ -76,12 +76,12 @@
     "question": "Next.js의 ISR(Incremental Static Regeneration)이 해결하는 문제는?",
     "options": [
       "클라이언트 사이드 라우팅 속도 향상",
-      "SSG의 한계인 '빌드 후 콘텐츠 업데이트 불가' 문제를 해결하며, 배포 없이 특정 주기로 정적 페이지를 재생성한다",
+      "전체 사이트를 다시 빌드하고 배포하지 않아도 정적으로 생성한 페이지를 갱신할 수 있다",
       "WebSocket 연결 안정성 향상",
       "이미지 최적화 자동화"
     ],
     "answer": 1,
-    "explanation": "기존 Next.js 캐시 모델의 revalidate는 만료 이후 요청에 따른 재검증 정책이다. 정확한 주기의 배치 스케줄러는 아니다. Cache Components를 켠 앱에서는 use cache·cacheLife와 해당 재검증 모델을 구분한다."
+    "explanation": "기존 캐시 모델에서 revalidate를 60초로 설정하면 60초가 지난 뒤 첫 요청이 기존 페이지를 받아 가면서 백그라운드 재생성을 촉발할 수 있다. 요청이 없어도 60초마다 실행되는 일정과 구분한다. Cache Components를 켠 앱은 use cache와 cacheLife의 재검증 규칙을 확인한다."
   },
   {
     "id": "q8",
@@ -100,12 +100,12 @@
     "question": "Vite가 개발 서버에서 빠른 이유는?",
     "options": [
       "TypeScript를 바이트코드로 컴파일하기 때문이다",
-      "브라우저의 네이티브 ES Modules를 활용해 개발 시 번들링 없이 필요한 파일만 변환하고, HMR이 변경된 모듈만 교체한다",
+      "개발 중 필요한 모듈을 요청 시점에 변환하고 변경분을 HMR로 반영할 수 있다",
       "서버 사이드 렌더링을 기본으로 사용하기 때문이다",
       "CSS를 JavaScript로 변환하지 않기 때문이다"
     ],
     "answer": 1,
-    "explanation": "Vite 개발 서버는 네이티브 ESM과 필요 시 변환·HMR을 활용한다. 의존성 사전 번들링도 존재하며 내부 변환 도구는 버전에 따라 달라진다. 개발 중 모든 파일을 번들링하지 않는 것과 의존성을 전혀 번들링하지 않는 것은 다르다."
+    "explanation": "브라우저의 ES 모듈과 필요할 때의 변환을 활용한다. 의존성을 미리 묶기도 하며 내부 도구는 버전별로 다르다. TypeScript 변환이 타입 검사까지 대신하지는 않는다."
   },
   {
     "id": "q10",
@@ -145,7 +145,7 @@
   },
   {
     "id": "q13",
-    "question": "TypeScript에서 response.json() as User를 사용하면 외부 JSON이 User인지 실행 중에 검사되는가?",
+    "question": "TypeScript에서 (await response.json()) as User를 사용하면 외부 JSON이 User인지 실행 중에 검사되는가?",
     "options": [
       "그렇다. 타입 단언이 런타임 필드를 검증한다",
       "아니다. 타입 단언은 정적 타입 정보이며 외부 입력은 별도 런타임 검증이 필요하다",
@@ -153,6 +153,6 @@
       "TypeScript는 서버 응답을 암호화한다"
     ],
     "answer": 1,
-    "explanation": "타입은 JavaScript로 변환할 때 제거된다. Vite의 변환과 tsc 타입 검사도 별개이며 타입 단언은 실제 데이터 구조를 바꾸거나 검사하지 않는다."
+    "explanation": "User나 PredictResponse로 타입을 단언해도 외부 입력의 구조는 바뀌지 않는다. Vite의 변환과 tsc의 타입 검사는 별개이며 실제 JSON은 실행 시점에 검증한다."
   }
 ]

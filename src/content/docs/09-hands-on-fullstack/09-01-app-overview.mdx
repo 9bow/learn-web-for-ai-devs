@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "FastAPI 공식 문서"
     url: "https://fastapi.tiangolo.com"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "React 공식 문서"
-    url: "https://react.dev"
-    accessed: "2026-04-14"
+    url: "https://react.dev/learn"
+    accessed: "2026-10-05"
 ---
 
 이번 섹션에서는 **AI 요약 Todo** 앱을 처음부터 끝까지 직접 만든다. ML 모델이 핵심이 아니라, 실제 웹 서비스가 어떻게 연결되는지 — 프론트엔드, 백엔드, DB, 프록시 — 그 배선(wiring)을 경험하는 것이 목표다.
@@ -50,7 +50,7 @@ references:
 
 화면은 단일 페이지(SPA)이고 세 개의 영역으로 구성된다.
 
-- **TodoList** — 전체 목록 렌더링
+- **TodoList** — 서버에서 받은 목록 렌더링(최신 100개까지 조회)
 - **TodoItem** — 개별 항목 (토글, 요약, 삭제)
 - **TodoForm** — 새 항목 입력
 
@@ -152,3 +152,5 @@ ai-summary-todo/
 | AI 요약 | 규칙 기반 (첫 N문장) | 외부 API 없이 동작, 나중에 LLM 교체 가능 |
 
 다음 챕터에서 실제 프로젝트를 생성하고 개발 환경을 구성한다.
+
+이 실습은 규칙 기반 요약을 쓰는 로컬 단일 사용자 앱입니다. 제목이 AI 요약이라고 해서 학습 모델이나 유료 API가 포함되지 않습니다. 인증과 소유자 인가가 없으므로 공개 배포 전 07-05·10-01의 통제를 추가합니다. `/toggle`은 반복 호출 시 다시 뒤집히므로 자동 재시도하지 않습니다. 상태를 명시한 PATCH는 별도 설계 선택지입니다.

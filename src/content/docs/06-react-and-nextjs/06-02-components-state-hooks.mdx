@@ -13,16 +13,22 @@ estimated_minutes: 20
 references:
   - title: "React 공식 문서 - useState"
     url: "https://react.dev/reference/react/useState"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "React 공식 문서 - useEffect"
     url: "https://react.dev/reference/react/useEffect"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "React StrictMode"
     url: "https://react.dev/reference/react/StrictMode"
     accessed: "2026-10-23"
   - title: "React useEffectEvent"
     url: "https://react.dev/reference/react/useEffectEvent"
     accessed: "2026-10-23"
+  - title: "React - useContext"
+    url: "https://react.dev/reference/react/useContext"
+    accessed: "2026-12-26"
+  - title: "TanStack Query - Overview"
+    url: "https://tanstack.com/query/latest/docs/framework/react/overview"
+    accessed: "2026-12-26"
 ---
 
 React 앱은 컴포넌트(Component)들의 트리로 이루어진다. 각 컴포넌트는 props를 입력으로 받고 JSX를 반환하는 함수다. Hook은 함수형 컴포넌트에서 상태와 사이드 이펙트를 다루는 메커니즘이다.
@@ -179,6 +185,12 @@ function UserProfile({ userId }: { userId: number }) {
 
 Effect는 setup과 cleanup을 한 쌍으로 작성한다. 의존성이 바뀌면 이전 cleanup이 먼저 실행된다. React 19.2의 `useEffectEvent`는 Effect 안에서 최신 값을 읽는 비반응 로직을 분리하는 도구이며, 필요한 의존성을 숨기거나 일반 클릭 핸들러로 쓰는 도구가 아니다.
 
+## 여러 컴포넌트가 값을 공유할 때
+
+테마처럼 여러 화면에서 읽는 값은 **React 컨텍스트**(Context)로 제공하면 중간 컴포넌트마다 props를 전달할 필요가 없다. 제공한 값이 바뀌면 그 값을 `useContext`로 읽는 컴포넌트가 모두 다시 렌더링된다. 매초 바뀌는 작업 진행률을 테마와 같은 객체에 넣으면 테마만 읽는 버튼도 매초 다시 렌더링된다. 갱신 빈도가 다른 값은 따로 제공하는 편이 좋다.
+
+서버에서 가져온 할 일 목록은 다른 사용자가 수정할 수도 있다. 이때 **TanStack Query**(React Query)를 쓰면 `useQuery`가 조회 결과를 키별로 캐시하고 로딩과 오류 상태를 알려 준다. 항목 추가가 성공하면 해당 목록의 캐시를 무효화해 화면에 표시 중인 목록을 다시 조회할 수 있다.
+
 ## TodoList 컴포넌트 예제
 
 props, state, useState, useEffect를 모두 사용하는 완성된 예제다.
@@ -302,7 +314,7 @@ function TodoList() {
 export default TodoList
 ```
 
-위 저장소 예제는 브라우저에서만 초기화하는 CSR 코드다. SSR에서는 첫 서버·클라이언트 렌더를 일치시키고 브라우저 저장소 복원을 별도로 설계한다. 외부에서 수정될 수 있는 localStorage 값에는 JSON 파싱 오류와 스키마 검증도 필요하다.
+위 저장소 예제는 브라우저에서만 초기화하는 CSR 코드다. 초기값 함수에서 먼저 읽어 빈 배열이 기존 데이터를 덮어쓰는 일을 피한다. SSR에서는 첫 서버·클라이언트 렌더를 일치시키고 브라우저 저장소 복원을 별도로 설계한다. 외부에서 수정될 수 있는 localStorage 값에는 JSON 파싱 오류와 스키마 검증도 필요하다.
 
 ## 핵심 정리
 
@@ -311,3 +323,4 @@ export default TodoList
 - **useState는 상태와 setter를 반환한다** — setter 호출 시 리렌더링이 트리거된다
 - **불변성을 유지한다** — 객체/배열은 직접 변경하지 않고 새 값을 만들어 setter에 전달한다
 - **useEffect는 외부 세계와의 동기화다** — 의존성 배열로 실행 시점을 제어한다
+- `useRef`는 값이 바뀌어도 렌더를 요청하지 않는다. `useCallback`은 같은 함수 참조를 유지할 필요와 측정한 렌더링 비용을 보고 사용한다.

@@ -1,27 +1,27 @@
 [
   {
     "id": "q1",
-    "question": "React + FastAPI + SQLite Todo 앱에서 프론트엔드와 백엔드를 분리 개발할 때 발생하는 CORS 문제의 원인은?",
+    "question": "개발 중 Vite에서 FastAPI로 프록시 없이 요청했더니 응답에 Access-Control-Allow-Origin이 없어 CORS 오류가 났다. 이유는?",
     "options": [
       "React가 HTTP를 지원하지 않기 때문이다",
-      "Vite dev server(5173 포트)와 FastAPI(8000 포트)의 origin이 달라 브라우저가 교차 출처 요청을 차단하기 때문이다",
+      "Vite와 FastAPI의 포트가 달라 출처가 다르고, 서버 응답이 프론트엔드 출처를 허용하지 않았기 때문이다",
       "SQLite가 네트워크 연결을 지원하지 않기 때문이다",
       "FastAPI가 GET 요청만 허용하기 때문이다"
     ],
     "answer": 1,
-    "explanation": "브라우저는 Same-Origin Policy를 적용해 다른 출처(protocol + host + port의 조합)의 리소스에 대한 요청을 기본적으로 차단한다. localhost:5173과 localhost:8000은 포트가 달라 cross-origin이다. FastAPI에 CORSMiddleware를 추가하거나, nginx로 same-origin으로 통합하면 해결된다."
+    "explanation": "http://localhost:5173에서 http://localhost:8000으로 직접 요청하면 서버가 응답해도 JavaScript에서 이를 읽지 못할 수 있다. 예비 요청이 거절되면 본 요청은 전송되지 않는다. FastAPI에서 허용 출처를 설정하거나 실습처럼 프록시를 통해 동일 출처의 /api 경로를 쓴다."
   },
   {
     "id": "q2",
-    "question": "Todo 앱 API 설계에서 완료 상태 변경을 위한 가장 RESTful한 엔드포인트 설계는?",
+    "question": "완료 요청이 중복돼도 Todo를 완료 상태로 유지하려면 어떤 설계가 적합한가?",
     "options": [
       "POST /todos/complete?id=1",
       "GET /todos/1/toggle",
-      "PATCH /todos/1 (body: {\"completed\": true})",
+      "PATCH /todos/1 (body: {\"done\": true})",
       "DELETE /todos/1/incomplete"
     ],
     "answer": 2,
-    "explanation": "PATCH는 리소스의 일부를 업데이트하는 메서드다. `PATCH /todos/1`에 변경할 필드만 담아 보내는 것이 RESTful 설계에 맞다. 전체 리소스를 교체할 때는 PUT을 사용한다. 동사를 URL에 포함하거나(/toggle, /complete) 상태 변경을 DELETE로 표현하는 것은 REST 원칙에 어긋난다."
+    "explanation": "목표 상태를 보내는 PATCH는 재시도에도 같은 상태를 유지하도록 설계할 수 있습니다. 본문 실습의 /toggle은 구조를 간단히 보여 주지만 두 번 실행하면 상태가 돌아가므로 재시도 API에는 목표 상태 방식이 더 적합합니다."
   },
   {
     "id": "q3",
@@ -81,7 +81,7 @@
       "캐시에서 데이터를 읽어 UI를 업데이트한다"
     ],
     "answer": 1,
-    "explanation": "낙관적 업데이트는 네트워크 응답을 기다리지 않고 성공을 가정하고 UI를 먼저 업데이트한다. 체크박스 토글 같은 즉각적인 피드백이 필요한 상호작용에 사용한다. API 호출이 실패하면 UI를 이전 상태로 롤백한다. React Query의 useMutation이 이 패턴을 쉽게 구현할 수 있게 지원한다."
+    "explanation": "실습의 기본 구현은 서버의 응답을 기다린다. 이를 낙관적 업데이트로 바꾸면 먼저 화면에 결과를 반영하고 요청이 실패했을 때 이전 상태를 복구하거나 서버 상태를 다시 받아야 한다."
   },
   {
     "id": "q8",
@@ -130,5 +130,29 @@
     ],
     "answer": 0,
     "explanation": "환경변수를 무시한 채 sqlite:///./app.db를 고정하면 볼륨 밖에 저장할 수 있다. 코드의 경로·WORKDIR·볼륨을 일치시키고 컨테이너 재생성 후 데이터 보존을 검사한다."
+  },
+  {
+    "id": "q12",
+    "question": "이 과정의 규칙 기반 Todo 요약 앱에서 lifespan이 수행하는 작업은?",
+    "options": [
+      "HTTP 요청의 timeout을 무제한으로 늘린다",
+      "앱 시작 시 로컬 실습용 DB 테이블을 생성하고 앱 종료 시 자원 정리 위치를 제공한다",
+      "유료 LLM 모델과 토크나이저를 요청마다 다운로드한다",
+      "프론트엔드의 React 상태를 서버에 복원한다"
+    ],
+    "answer": 1,
+    "explanation": "본문의 Todo 요약은 유료 API나 모델을 호출하지 않는 규칙 기반 함수입니다. lifespan에서는 Base.metadata.create_all로 실습 테이블을 준비합니다. 운영 스키마 변경은 별도 Alembic 배포 절차로 관리합니다."
+  },
+  {
+    "id": "q13",
+    "question": "본문의 Todo 체크박스 업데이트 순서는?",
+    "options": [
+      "API 호출 전에 UI를 바꾸고 실패 시 롤백한다",
+      "응답이 오기 전에 성공 알림을 보내고 결과를 무시한다",
+      "서버가 아니라 localStorage의 Todo만 변경한다",
+      "토글 API 응답을 기다린 뒤 서버가 반환한 Todo로 화면 상태를 바꾼다"
+    ],
+    "answer": 3,
+    "explanation": "본문은 서버 응답 후 UI 상태를 반영합니다. 낙관적 업데이트를 구현하지 않았으므로 실패 롤백과 중복 요청 제어를 제공한다고 해석하지 않습니다."
   }
 ]

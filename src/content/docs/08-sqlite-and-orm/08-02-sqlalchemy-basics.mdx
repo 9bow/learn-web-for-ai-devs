@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "SQLAlchemy 공식 문서 - ORM Quick Start"
     url: "https://docs.sqlalchemy.org/en/20/orm/quickstart.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "FastAPI 공식 문서 - SQL Databases"
     url: "https://fastapi.tiangolo.com/tutorial/sql-databases/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "SQLAlchemy 2.1 Session Basics"
     url: "https://docs.sqlalchemy.org/en/21/orm/session_basics.html"
     accessed: "2026-10-23"
@@ -249,8 +249,7 @@ class ExperimentResponse(BaseModel):
     accuracy: float
     description: str
 
-    class Config:
-        from_attributes = True  # SQLAlchemy 모델에서 직접 변환
+    model_config = {"from_attributes": True}
 
 
 @app.post("/experiments", response_model=ExperimentResponse)
@@ -286,7 +285,9 @@ def delete_experiment(experiment_id: int, db: Session = Depends(get_db)):
     return {"message": "삭제되었습니다"}
 ```
 
-`get_db`는 요청마다 Session을 열고 예외 시 rollback, 종료 시 close를 수행한다. CRUD 함수는 성공 응답을 만들기 전에 commit한다. yield 이후의 commit은 최신 FastAPI의 기본 request scope에서 응답 전송 뒤 실행될 수 있어, 저장 실패를 성공으로 응답하는 문제가 생긴다. 여러 작업을 원자적으로 묶을 때는 서비스 함수가 단일 commit을 소유하도록 바꾼다. 이 CRUD 예제는 인증·소유권 검사를 생략했으므로 공개 API에 그대로 사용하지 않는다.
+`get_db`는 요청마다 Session을 열고 예외 시 rollback, 종료 시 close를 수행한다. CRUD 함수는 성공 응답을 만들기 전에 commit한다. yield 이후의 commit은 최신 FastAPI의 기본 request scope에서 응답 전송 뒤 실행될 수 있어, 저장 실패를 성공으로 응답하는 문제가 생긴다. 여러 작업을 원자적으로 묶을 때는 서비스 함수가 단일 commit을 소유하도록 바꾼다. 이 예제의 `owner_id`는 학습용 쿼리 매개변수다. 공개 API에서는 인증한 사용자의 ID를 사용하고 조회와 삭제에도 소유자 조건을 적용한다.
+
+여기서 사용한 `declarative_base`, `Column`, `Query`는 SQLAlchemy 2.x에서도 동작하는 기존 API다. 09-03에서는 `DeclarativeBase`, `Mapped`와 `select`를 사용한다.
 
 ## 핵심 정리
 

@@ -13,16 +13,19 @@ estimated_minutes: 20
 references:
   - title: "SQLAlchemy — Engine Configuration"
     url: "https://docs.sqlalchemy.org/en/20/core/engines.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "PostgreSQL — Connection and Authentication"
     url: "https://www.postgresql.org/docs/current/runtime-config-connection.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Redis — Introduction to Redis"
     url: "https://redis.io/docs/latest/develop/get-started/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "SQLAlchemy Connection Pooling"
     url: "https://docs.sqlalchemy.org/en/21/core/pooling.html"
     accessed: "2026-10-23"
+  - title: "SQLAlchemy SQLite dialect and pools"
+    url: "https://docs.sqlalchemy.org/en/20/dialects/sqlite.html"
+    accessed: "2026-10-05"
 ---
 
 ## 3-Tier에서 DB 계층의 위치
@@ -78,12 +81,12 @@ NoSQL:
 
 ```text
 [연결 풀 없음]
-요청1 → 연결 생성(~10ms) → 쿼리(~5ms) → 연결 닫기 → 응답
-요청2 → 연결 생성(~10ms) → 쿼리(~5ms) → 연결 닫기 → 응답
+요청1 → 연결 생성(연결 비용) → 쿼리(쿼리 비용) → 연결 닫기 → 응답
+요청2 → 연결 생성(연결 비용) → 쿼리(쿼리 비용) → 연결 닫기 → 응답
 
 [연결 풀 있음]
-요청1 → 풀에서 연결 가져오기(~0.1ms) → 쿼리(~5ms) → 풀에 반환 → 응답
-요청2 → 풀에서 연결 가져오기(~0.1ms) → 쿼리(~5ms) → 풀에 반환 → 응답
+요청1 → 풀에서 연결 가져오기(풀 대기) → 쿼리(쿼리 비용) → 풀에 반환 → 응답
+요청2 → 풀에서 연결 가져오기(풀 대기) → 쿼리(쿼리 비용) → 풀에 반환 → 응답
 ```
 
 SQLAlchemy 풀은 첫 사용 시 연결을 만들고 재사용합니다. `pool_size`개를 시작부터 미리 열지는 않습니다. 요청이 들어오면 놀고 있는 연결을 빌려 쿼리를 실행하고, 끝나면 반납합니다.
@@ -122,7 +125,7 @@ def get_db():
 
 ### 풀 크기 결정 기준
 
-풀 크기를 무조건 크게 잡으면 역효과가 납니다. PostgreSQL은 연결마다 별도 프로세스를 생성하므로, 연결이 너무 많으면 DB 서버 메모리가 고갈됩니다.
+PostgreSQL은 일반적으로 클라이언트 연결마다 서버 프로세스를 사용합니다. 풀 크기는 서버 메모리와 DB 연결 예산, 실제 대기 시간으로 정합니다. 웹 워커마다 엔진을 만들면 각각 별도 풀을 가집니다.
 
 ```text
 상한 계산 예시 (위 설정, 각 워커가 엔진 하나를 가짐):
@@ -132,6 +135,8 @@ def get_db():
 다른 서비스·관리용 연결의 여유를 남긴 뒤 DB 연결 예산 안에서 설정한다.
 연결 대기 시간·쿼리 처리량·DB 자원을 부하 테스트로 측정한다.
 ```
+
+관리 연결과 다른 서비스의 연결도 `max_connections` 예산에 포함합니다. `pool_timeout` 오류가 나면 풀 크기부터 늘리지 말고 세션 미반납·장기 트랜잭션을 확인합니다.
 
 ## 비동기 환경에서의 연결 풀
 

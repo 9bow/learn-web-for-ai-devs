@@ -85,27 +85,27 @@
   },
   {
     "id": "q8",
-    "question": "React Context API를 남용하면 발생하는 문제는?",
+    "question": "React Context에 자주 바뀌는 값을 한데 넣으면 어떤 비용이 생길 수 있는가?",
     "options": [
       "메모리 누수가 발생한다",
-      "Context 값이 변경되면 해당 Context를 구독하는 모든 컴포넌트가 리렌더링되어 성능이 저하된다",
+      "전달한 값이 바뀌면 해당 Context를 읽는 컴포넌트가 다시 렌더링되어 성능이 저하될 수 있다",
       "비동기 처리가 불가능해진다",
       "TypeScript 타입 추론이 동작하지 않는다"
     ],
     "answer": 1,
-    "explanation": "Context는 prop drilling 해결에 유용하지만, 자주 변경되는 값(예: 마우스 좌표, 실시간 타이머)을 Context에 넣으면 구독 컴포넌트 전체가 불필요하게 리렌더링된다. 자주 변경되는 전역 상태에는 Zustand, Jotai 같은 외부 상태 관리 라이브러리를 사용한다."
+    "explanation": "실시간 좌표와 거의 바뀌지 않는 설정을 같은 값으로 전달하면 설정만 읽는 컴포넌트도 다시 렌더링될 수 있다. 갱신 빈도에 따라 Context를 나누고 실제 렌더링 비용을 측정한다."
   },
   {
     "id": "q9",
-    "question": "Next.js의 Image 컴포넌트(`<Image />`)가 기본 `<img>` 태그보다 나은 점은?",
+    "question": "Next.js의 Image 컴포넌트를 사용하는 방법으로 적절한 것은?",
     "options": [
       "SVG 형식만 지원해 품질이 높다",
-      "자동 WebP 변환, 뷰포트 기반 크기 조정, lazy loading, 레이아웃 시프트 방지(CLS 개선)를 자동으로 처리한다",
+      "반응형 이미지에 sizes를 지정하고 너비와 높이 또는 크기가 정해진 부모 요소로 공간을 확보한다",
       "서버 사이드에서만 렌더링된다",
       "CSS 필터 효과를 자동으로 적용한다"
     ],
     "answer": 1,
-    "explanation": "Next.js Image 컴포넌트는 최신 포맷(WebP, AVIF) 자동 변환, 뷰포트 크기에 맞는 srcset 생성, 기본 lazy loading, width/height 명시로 CLS(Cumulative Layout Shift) 방지 등을 자동으로 처리한다. Core Web Vitals 점수 향상에 직접적으로 기여한다."
+    "explanation": "브라우저는 sizes와 srcset을 참고해 이미지를 고른다. 원본 비율에 맞는 공간을 확보하면 레이아웃 이동을 줄일 수 있다. 기본 최적화기의 WebP 제공 여부는 브라우저의 Accept 헤더에 따라 달라지며 AVIF는 별도 설정이 필요하다."
   },
   {
     "id": "q10",
@@ -178,5 +178,41 @@
     ],
     "answer": 0,
     "explanation": "부분 미리 가져오기는 이동 전에 리소스를 받는 동작이다. 부분 사전 렌더링은 페이지에서 어느 부분을 먼저 만들어 둘지에 관한 개념이다."
+  },
+  {
+    "id": "q16",
+    "question": "Next.js 16 App Router에서 동적 라우트의 params를 읽는 올바른 방식은?",
+    "options": [
+      "params를 Promise로 선언하고 서버 컴포넌트에서 await하여 읽는다",
+      "params.id를 동기 객체처럼 읽는 기존 예제를 그대로 쓴다",
+      "params는 서버 컴포넌트에서 접근할 수 없다",
+      "항상 클라이언트 fetch로 현재 경로를 다시 조회해야 한다"
+    ],
+    "answer": 0,
+    "explanation": "Next.js 16의 params 등 요청 API는 비동기 계약을 사용합니다. 이전 버전의 동기 예제를 그대로 복사하지 않습니다."
+  },
+  {
+    "id": "q17",
+    "question": "Next.js의 정적 export를 nginx로 제공할 때 옳은 설명은?",
+    "options": [
+      "정적 HTML이어도 매 요청마다 Node.js 서버가 반드시 필요하다",
+      "기본 이미지 최적화 서버가 nginx에 자동 설치된다",
+      "모든 요청 기반 서버 기능이 정적 export에 그대로 포함된다",
+      "지원되는 정적 기능만 사용하면 페이지 제공에 Node.js 서버가 필요하지 않다"
+    ],
+    "answer": 3,
+    "explanation": "정적 export 결과는 파일 서버로 제공할 수 있습니다. 요청마다 실행하는 서버 기능과 기본 이미지 최적화 등은 지원 범위를 확인해야 합니다."
+  },
+  {
+    "id": "q18",
+    "question": "React fetch effect에서 이전 요청이 늦게 끝났을 때 오래된 결과를 반영하지 않도록 하는 방법은?",
+    "options": [
+      "모든 effect의 의존성 배열을 비운다",
+      "이전 요청의 응답이 도착하는 순서대로 무조건 상태를 덮어쓴다",
+      "cleanup에서 이전 요청을 취소하거나 무시 표시를 설정하고 결과 반영 전에 확인한다",
+      "fetch가 항상 요청 순서대로 끝난다고 가정한다"
+    ],
+    "answer": 2,
+    "explanation": "본문의 ignore 변수나 AbortController와 현재 요청 식별 검사는 이전 응답이 최신 UI 상태를 덮어쓰는 것을 방지합니다. 취소만으로 서버 작업 종료까지 보장하지는 않습니다."
   }
 ]

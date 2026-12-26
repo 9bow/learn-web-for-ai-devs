@@ -12,7 +12,7 @@ AI 모델 개발자를 위한 Web/HTTP 완전 정복 학습 사이트입니다. 
 
 - 10개 섹션
 - 47개 학습 챕터 + 홈 문서 1개
-- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트
+- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트, 총 139문항
 - Astro 7 + Starlight + React 기반
 - [TERMS.md](TERMS.md)의 용어 기준과 공식 근거 링크
 
@@ -46,6 +46,14 @@ pnpm preview
 pnpm build
 ```
 
+두 검증 스크립트는 본문의 코드 일부를 추출해 실행합니다. 실행할 예제와 변경 내역을 먼저 확인하고 별도 Python 가상 환경에 다음 패키지를 설치합니다. 검사는 임시 SQLite 파일과 가짜 스트리머를 사용하며 외부 모델을 호출하지 않습니다. React 훅 검사는 `pnpm install`로 설치한 esbuild를 사용합니다.
+
+```bash
+python -m pip install fastapi sqlalchemy httpx2 PyJWT 'pwdlib[argon2]'
+python scripts/validate-lesson-examples.py
+node scripts/validate-stream-client.cjs
+```
+
 ## 콘텐츠 품질 기준
 
 - HTTP, 서버, 프론트엔드, DB 개념은 AI 서비스 배포 흐름과 연결해 설명합니다. HTTP와 인증 관련 설명은 현재 RFC와 공식 문서를 우선합니다.
@@ -64,3 +72,9 @@ pnpm build
 ## 배포 메모
 
 `astro.config.mjs`의 `site`와 `base`는 GitHub Pages 배포 경로에 맞춰 설정되어 있습니다. 배포 대상 저장소나 계정이 바뀌면 해당 값을 먼저 확인하세요.
+
+## 콘텐츠 검토 이력
+
+2026년 10월 5일에 47개 챕터·홈·10개 퀴즈의 본문과 답을 대조했습니다. 누락된 퀴즈를 섹션 마지막 챕터에 연결했습니다. Next.js 16 캐싱·async params, Uvicorn worker, SSE 소비, SQLite WAL과 commit 시점, 로컬 Compose 파일 경로를 수정했습니다.
+
+근거와 검증 범위는 [전체 검토 기록](docs/content-audit-2026-10-05.md)에 있습니다. 실습은 외부 모델 API 없이 동작하는 단일 사용자 로컬 앱입니다.

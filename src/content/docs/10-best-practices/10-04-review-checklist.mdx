@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "Google Engineering Practices"
     url: "https://google.github.io/eng-practices/review/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "OWASP Secure Coding Practices"
     url: "https://owasp.org/www-project-secure-coding-practices-quick-reference-guide/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 import Quiz from '../../../components/learning/Quiz';
@@ -89,7 +89,7 @@ import Quiz from '../../../components/learning/Quiz';
 ### 데이터베이스
 
 - [ ] Alembic 마이그레이션이 최신이다 (`alembic upgrade head` 확인)
-- [ ] 마이그레이션이 롤백 가능하다 (downgrade 구현)
+- [ ] 마이그레이션 downgrade·백업 복원·forward fix 중 실제 복구 경로를 검증했다
 - [ ] 대용량 마이그레이션이 있다면 점진적 배포를 계획했다
 - [ ] DB 백업이 최신이며 복원 검사에 통과했다. SQLite WAL 파일을 수동 삭제하지 않는다
 
@@ -163,9 +163,11 @@ AI/ML 모델을 웹 서비스에 통합할 때 추가로 확인해야 할 항목
 ### 규정 준수
 
 - [ ] 사용자 입력 데이터 보존 기간 정책이 있다
-- [ ] 민감한 데이터(PII)가 모델 입력으로 전달되지 않는다
+- [ ] 필요한 데이터의 제공자 전송·보존·마스킹 정책을 검토했다
 - [ ] 모델의 편향성(bias) 평가를 수행했다
 - [ ] 모델 판단에 대한 설명 가능성이 필요한지 검토했다
+
+함수 길이와 중복 코드 분리 기준은 팀이 정한다. 새 추상화가 이해를 어렵게 만들지 않는지 함께 검토한다. 빌드에 성공한 뒤에도 동작, 보안과 복구 절차를 각각 검증한다.
 
 ## 핵심 정리
 

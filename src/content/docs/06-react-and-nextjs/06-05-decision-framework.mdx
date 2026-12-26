@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "Vite 공식 문서"
     url: "https://vitejs.dev/guide/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Next.js 공식 문서 - When to use Next.js"
     url: "https://nextjs.org/docs/app/building-your-application/rendering/composition-patterns"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 import Quiz from '../../../components/learning/Quiz';
@@ -107,7 +107,7 @@ function ChatApp() {
 ```text
 특성: 구글 검색으로 유입, 콘텐츠 중심
 예시: SaaS 랜딩 페이지, 기술 블로그, API 문서 사이트
-이유: SSG로 초고속 로딩 + 완벽한 SEO
+이유: SSG로 미리 만든 HTML 제공, 메타데이터·검색 정책도 별도 설정
 ```
 
 **이커머스 / 상품 목록**
@@ -136,7 +136,7 @@ function ChatApp() {
 | 서버 필요 | 일반 CSR 배포는 정적 파일과 별도 API | 동적 기능은 런타임 필요, 정적 export는 정적 호스팅 가능 |
 | API Routes | 없음 | 내장 |
 | Server Components | 없음 | 지원 |
-| 배포 간편성 | S3/CDN | Vercel/서버 필요 |
+| 배포 간편성 | S3/CDN | 정적 내보내기는 CDN, 동적 기능은 지원 런타임 |
 
 ## AI 엔지니어를 위한 현실적 가이드
 
@@ -181,7 +181,7 @@ SPA로 시작했다가 SEO가 필요해진 경우, 점진적 마이그레이션�
 - **SEO가 필요 없으면 Vite + React로 시작한다** — 사내 도구, 로그인 필수 서비스, 챗봇 UI
 - **LLM 채팅 UI는 SPA로 시작할 수 있다** — 스트리밍은 CSR·SSR 어느 구조에서도 가능하다. 공개 콘텐츠·인증·운영 요구로 추가 구성을 판단한다
 - **공개 콘텐츠의 렌더링 요구로 선택한다** — Astro·템플릿·정적 생성도 선택지이며 Next.js가 필수는 아니다
-- **복잡도를 과소평가하지 않는다** — Next.js는 Node 서버, App Router 개념, Hydration 이해가 필요하다
+- **복잡도를 과소평가하지 않는다** — Next.js의 동적 기능은 지원 런타임과 App Router, Hydration 이해가 필요하다
 - **지금 필요한 것에 맞는 도구를 고른다** — 미래를 위한 오버엔지니어링은 생산성을 낮춘다
 
 <Quiz client:visible section="06-react-and-nextjs" />

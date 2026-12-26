@@ -13,13 +13,13 @@ estimated_minutes: 20
 references:
   - title: "RFC 6455 — The WebSocket Protocol"
     url: "https://datatracker.ietf.org/doc/html/rfc6455"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "MDN Web Docs — WebSocket API"
     url: "https://developer.mozilla.org/en-US/docs/Web/API/WebSocket"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "nginx WebSocket proxying"
     url: "https://nginx.org/en/docs/http/websocket.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "RFC 8441: Bootstrapping WebSockets with HTTP/2"
     url: "https://datatracker.ietf.org/doc/html/rfc8441"
     accessed: "2026-10-23"
@@ -153,7 +153,7 @@ location /ws {
 
 `proxy_read_timeout`을 늘리지 않으면 nginx가 유휴 연결을 60초 뒤에 끊는다. AI 추론처럼 응답이 느린 서비스에서 특히 중요하다.
 
-브라우저 WebSocket은 일반 fetch의 CORS 검사와 같은 방식으로 보호되지 않는다. 서버에서 `Origin` 허용 목록, 인증, 연결별 인가와 메시지 크기·빈도 제한을 적용한다. 에코 예제는 인증을 생략한 로컬 학습용이다. 연결 재개 시 이력은 별도 저장해야 한다.
+브라우저 WebSocket은 일반 fetch의 CORS 검사와 같은 방식으로 보호되지 않는다. 서버에서 `Origin` 허용 목록, 인증, 연결별 인가와 메시지 크기·빈도 제한을 적용한다. 쿠키 인증을 사용하면 교차 사이트 연결 탈취를 점검하고, 외부 연결은 `wss://`로 보호한다. 에코 예제는 인증을 생략한 로컬 학습용이다. 연결 재개 시 이력은 별도 저장해야 한다.
 
 ## 핵심 정리
 

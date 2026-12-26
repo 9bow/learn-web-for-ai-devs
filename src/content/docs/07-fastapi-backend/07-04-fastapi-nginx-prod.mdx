@@ -13,16 +13,16 @@ estimated_minutes: 30
 references:
   - title: "FastAPI — Server Workers"
     url: "https://fastapi.tiangolo.com/deployment/server-workers/"
-    accessed: "2026-07-24"
+    accessed: "2026-10-05"
   - title: "FastAPI — FastAPI in Containers"
     url: "https://fastapi.tiangolo.com/deployment/docker/"
-    accessed: "2026-07-24"
+    accessed: "2026-10-05"
   - title: "Uvicorn — Deployment"
-    url: "https://www.uvicorn.org/deployment/"
-    accessed: "2026-07-24"
+    url: "https://uvicorn.dev/deployment/"
+    accessed: "2026-10-05"
   - title: "nginx — Using nginx as HTTP load balancer"
     url: "https://nginx.org/en/docs/http/load_balancing.html"
-    accessed: "2026-07-24"
+    accessed: "2026-10-05"
 ---
 
 개발 중에는 `fastapi dev`가 자동 재로딩과 상세 로그를 제공한다. 프로덕션에서는 재로딩을 끄고, 프로세스 재시작·TLS·로그·타임아웃·복제 전략을 별도로 설계해야 한다. 그렇다고 Gunicorn이 항상 필수인 것은 아니다. 현재 FastAPI 공식 문서는 `fastapi run --workers`와 `uvicorn --workers`를 직접적인 다중 프로세스 실행 방법으로 안내한다.

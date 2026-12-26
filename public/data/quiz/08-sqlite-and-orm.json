@@ -61,27 +61,27 @@
   },
   {
     "id": "q6",
-    "question": "Alembic 배포에서 downgrade와 복원 계획을 검토하는 이유는?",
+    "question": "Alembic downgrade 계획을 검토할 때 주의할 점은?",
     "options": [
       "Alembic이 실행 시 downgrade 함수를 검증하기 때문이다",
-      "프로덕션에서 문제가 발생했을 때 이전 버전으로 신속하게 롤백할 수 있어야 하기 때문이다",
+      "스키마 되돌리기와 데이터 복구는 다르므로 백업·복원과 실제 downgrade 동작을 검증해야 한다",
       "upgrade 함수가 실패하면 자동으로 downgrade가 호출되기 때문이다",
       "downgrade를 구현하지 않으면 마이그레이션 파일이 생성되지 않는다"
     ],
     "answer": 1,
-    "explanation": "스키마 롤백은 데이터 복원을 보장하지 않는다. 삭제한 컬럼을 다시 만들어도 삭제된 데이터는 돌아오지 않는다. 역변환 가능성을 검토하고 백업·복원 또는 roll-forward 계획을 준비한다."
+    "explanation": "스키마를 되돌려도 삭제된 열의 값은 복구되지 않는다. 대상 DB에서 역변환과 백업 복원을 검증하고, 되돌릴 수 없는 변경이라면 후속 마이그레이션을 준비한다."
   },
   {
     "id": "q7",
     "question": "SQLite에서 `PRAGMA journal_mode=WAL;` 설정의 효과는?",
     "options": [
       "DB 암호화를 활성화한다",
-      "동시 읽기와 쓰기를 개선해, 쓰기가 진행 중일 때도 읽기 잠금 없이 접근 가능하게 한다",
+      "읽기와 쓰기가 함께 진행되기 쉬워지지만 writer는 한 번에 하나이며 SQLITE_BUSY가 여전히 가능하다",
       "자동 백업을 활성화한다",
       "인덱스를 자동으로 생성한다"
     ],
     "answer": 1,
-    "explanation": "WAL은 reader의 스냅샷 읽기와 writer 작업의 동시성을 높인다. writer는 한 번에 하나이며 SQLITE_BUSY가 완전히 없어지는 것은 아니다. rollback journal도 쓰기 전체 동안 모든 읽기를 막는 것은 아니다."
+    "explanation": "WAL은 읽기 스냅샷과 쓰기의 동시성을 높인다. 쓰기는 한 번에 하나만 가능하고 긴 읽기 트랜잭션은 체크포인트를 지연시킬 수 있다. 기존 저널 모드 역시 쓰는 내내 모든 읽기를 막는 것은 아니다."
   },
   {
     "id": "q8",
@@ -100,12 +100,12 @@
     "question": "FastAPI에서 `get_db()` 의존성 함수를 `yield`로 구현하는 이유는?",
     "options": [
       "yield가 async/await보다 빠르기 때문이다",
-      "요청 처리가 끝나면 자동으로 DB 세션을 닫고 트랜잭션을 정리하는 컨텍스트 매니저 패턴을 구현하기 위해서다",
+      "yield 전후에 세션 생성과 종료를 작성해 요청 범위의 자원을 관리하기 위해서다",
       "여러 DB 세션을 동시에 유지하기 위해서다",
       "DB 연결 풀을 초기화하기 위해서다"
     ],
     "answer": 1,
-    "explanation": "`yield`를 사용하면 FastAPI가 요청 처리 후 yield 이후 코드(세션 close, 예외 시 rollback)를 자동으로 실행한다. try-finally 패턴으로 요청 성공/실패 모두에서 세션이 반드시 정리되도록 보장한다. 이는 연결 풀 고갈과 트랜잭션 누수를 방지한다."
+    "explanation": "yield 자체가 commit을 자동 수행하지는 않습니다. 성공 응답을 보내기 전에 쓰기 트랜잭션을 명시적으로 commit해야 commit 실패를 HTTP 오류로 전달할 수 있습니다. FastAPI의 cleanup 시점은 dependency scope와 버전에 따라 확인합니다."
   },
   {
     "id": "q10",

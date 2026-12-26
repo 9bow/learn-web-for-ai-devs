@@ -11,18 +11,24 @@ prerequisites:
   - "07-04-fastapi-nginx-prod"
 estimated_minutes: 20
 references:
+  - title: "RFC 7519: JSON Web Token"
+    url: "https://www.rfc-editor.org/rfc/rfc7519.html"
+    accessed: "2026-12-26"
   - title: "FastAPI 공식 문서 - Security"
     url: "https://fastapi.tiangolo.com/tutorial/security/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "RFC 9700: Best Current Practice for OAuth 2.0 Security"
     url: "https://datatracker.ietf.org/doc/html/rfc9700"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "RFC 8725: JSON Web Token Best Current Practices"
     url: "https://datatracker.ietf.org/doc/html/rfc8725"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "FastAPI OAuth2 JWT and Password Hashing"
     url: "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/"
     accessed: "2026-10-23"
+  - title: "OWASP Password Storage"
+    url: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+    accessed: "2026-10-05"
 ---
 
 import Quiz from '../../../components/learning/Quiz';
@@ -31,7 +37,7 @@ AI 서비스를 외부에 공개할 때 반드시 인증(Authentication: 누구�
 
 ## 세션 쿠키 vs JWT
 
-두 방식의 핵심 차이는 "상태를 어디에 저장하는가"다.
+여기서는 쿠키에 세션 ID를 담고 서버에 세션 상태를 두는 방식과, 서명한 JWT에 인증 정보를 담는 방식을 비교한다. 쿠키는 전달 수단이라 JWT 자체를 쿠키에 담을 수도 있다.
 
 | 항목 | 세션 쿠키 | JWT |
 |------|----------|-----|
@@ -45,12 +51,10 @@ AI 서비스를 외부에 공개할 때 반드시 인증(Authentication: 누구�
 
 ## JWT 구조
 
-JWT는 `Header.Payload.Signature` 세 부분을 `.`으로 연결한 Base64URL 문자열이다.
+실습에서 HS256으로 서명한 JWT는 각 부분을 Base64URL로 인코딩하고 점으로 연결한다. 암호화된 JWT는 구조가 다르다. 다음은 형식을 보여 주는 예시이며 실제 로그인에 쓸 수 있는 토큰은 아니다.
 
 ```text
-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9   ← Header
-.eyJzdWIiOiJ1c2VyMTIzIiwiZXhwIjoxNzE0MDAwMDAwfQ   ← Payload
-.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c   ← Signature
+Header.Payload.Signature
 ```
 
 ```python
@@ -64,7 +68,7 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9   ← Header
   "role": "admin"      # 커스텀 클레임
 }
 
-# Signature: HMAC-SHA256(base64(header) + "." + base64(payload), secret_key)
+# 세 번째 부분은 라이브러리가 인코딩한 헤더와 페이로드에 대해 생성한 서명이다.
 ```
 
 **중요:** Payload는 Base64URL 인코딩이지 암호화가 아니다. 누구나 디코딩해서 볼 수 있다. 비밀번호, 결제 정보 등 민감한 데이터를 넣으면 안 된다.
@@ -240,7 +244,7 @@ curl -X POST https://api.example.com/v1/completions \
 
 ## 비밀번호 해싱
 
-비밀번호를 평문으로 저장하는 것은 절대 금지다. 새 시스템은 메모리-하드 password hashing 방식을 우선 검토하고, 기존 환경과의 호환이 필요할 때 bcrypt를 사용할 수 있다. 어떤 방식을 쓰든 라이브러리의 현재 권고, 적절한 cost, 재해시 정책을 운영 환경에서 검토한다.
+비밀번호를 평문으로 저장하지 않는다. 아래 예제는 `pwdlib`의 권장 설정으로 Argon2id 해시를 만들고, 올바른 값과 잘못된 값을 각각 검증한다.
 
 ```python
 from pwdlib import PasswordHash
@@ -254,6 +258,7 @@ hashed = password_hash.hash("user-password")
 # 로그인 시
 is_valid = password_hash.verify("user-password", hashed)  # True
 is_invalid = password_hash.verify("wrong-password", hashed)  # False
+assert is_valid and not is_invalid
 ```
 
 실행 환경에서 메모리·시간 비용을 측정하고 로그인 시 재해시 정책을 적용한다. 기존 bcrypt 해시는 호환 요구에 따라 검증·이전한다. JWT secret은 충분히 긴 난수로 생성하고, issuer·audience는 서비스 계약에 맞게 바꾼다.

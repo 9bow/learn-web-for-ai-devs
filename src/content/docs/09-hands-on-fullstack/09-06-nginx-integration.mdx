@@ -6,20 +6,20 @@ sidebar:
 learning_objectives:
   - "pnpm build 결과물을 nginx로 서빙하는 설정을 작성할 수 있다"
   - "nginx proxy_pass로 FastAPI와 React를 단일 origin으로 통합하는 원리를 설명할 수 있다"
-  - "docker-compose로 로컬 프로덕션 환경을 재현할 수 있다"
+  - "Docker Compose로 로컬 프로덕션 환경을 재현할 수 있다"
 prerequisites:
   - "09-05-claude-code-tips"
 estimated_minutes: 30
 references:
   - title: "nginx 공식 문서"
     url: "https://nginx.org/en/docs/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Vite 빌드 가이드"
     url: "https://vitejs.dev/guide/build.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Docker Compose 공식 문서"
     url: "https://docs.docker.com/compose/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Docker Compose Specification"
     url: "https://docs.docker.com/reference/compose-file/"
     accessed: "2026-10-23"
@@ -171,7 +171,7 @@ services:
       context: .
       dockerfile: frontend/Dockerfile   # 루트 nginx/nginx.conf도 COPY
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - backend
 
@@ -208,10 +208,10 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 ```bash
 docker compose up --build
-# http://localhost 접속
+# http://127.0.0.1:8080 접속
 ```
 
-이 예제의 events·http 블록은 전체 nginx.conf 형식이므로 conf.d에 그대로 넣지 않는다. SQLite DB는 db.py가 DATABASE_URL을 읽어 `/app/data/todos.db`에 저장하므로 named volume에 남는다. 컨테이너를 재생성한 뒤에도 Todo가 유지되는지 확인한다. 이 HTTP 구성은 로컬 실습용이며 공개 배포에서는 TLS 종단을 추가한다.
+이 예제의 events·http 블록은 전체 nginx.conf 형식이므로 conf.d에 그대로 넣지 않는다. SQLite DB는 db.py가 DATABASE_URL을 읽어 `/app/data/todos.db`에 저장하므로 named volume에 남는다. 컨테이너를 재생성한 뒤에도 Todo가 유지되는지 확인한다. 실행 중인 SQLite의 DB·WAL·SHM 파일을 개별적으로 복사하지 않고 backup API 등으로 일관된 백업을 만든다. 이 HTTP 구성은 로컬 실습용이며 공개 배포에서는 TLS 종단과 인증·인가를 추가한다.
 
 `docker compose up` 하나로 백엔드, 프론트엔드, nginx가 모두 시작된다. nginx 컨테이너 안에 React 빌드 결과물이 포함되어 있고, `/api/` 요청은 `backend` 컨테이너로 내부 네트워크를 통해 전달된다.
 

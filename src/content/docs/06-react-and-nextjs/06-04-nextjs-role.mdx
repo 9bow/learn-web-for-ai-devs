@@ -13,10 +13,10 @@ estimated_minutes: 20
 references:
   - title: "Next.js 공식 문서 - App Router"
     url: "https://nextjs.org/docs/app"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Next.js 공식 문서 - Rendering"
     url: "https://nextjs.org/docs/app/building-your-application/rendering"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Next.js Caching with Cache Components"
     url: "https://nextjs.org/docs/app/getting-started/caching"
     accessed: "2026-12-26"
@@ -26,6 +26,15 @@ references:
   - title: "Next.js Dynamic Route Segments"
     url: "https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes"
     accessed: "2026-10-23"
+  - title: "Next.js 16 upgrade and async request APIs"
+    url: "https://nextjs.org/docs/app/guides/upgrading/version-16"
+    accessed: "2026-10-05"
+  - title: "Next.js loading convention"
+    url: "https://nextjs.org/docs/app/api-reference/file-conventions/loading"
+    accessed: "2026-10-05"
+  - title: "Next.js - Image Component"
+    url: "https://nextjs.org/docs/app/api-reference/components/image"
+    accessed: "2026-12-26"
 ---
 
 Next.js는 React 위에서 동작하는 풀스택 프레임워크다. 라우팅, 렌더링 전략, 번들링, 이미지 최적화 등을 기본 제공한다. App Router(Next.js 13+)가 현재 표준이다.
@@ -69,6 +78,8 @@ export default async function BlogPost({ params }: Props) {
   )
 }
 ```
+
+`loading.tsx`는 해당 라우트 세그먼트의 Suspense 폴백 UI를 정의한다. 데이터가 준비되는 동안 보여 줄 화면을 작성하며 요청 제한 시간을 설정하는 파일과 구분한다.
 
 ## SSR / SSG / ISR
 
@@ -233,6 +244,12 @@ export default function LikeButton({ postId }: { postId: number }) {
 | 브라우저 API | 불가 | 가능 |
 
 `use client`는 모듈의 클라이언트 경계를 선언한다. Client Component도 최초 요청에서 서버가 HTML을 사전 렌더링할 수 있으므로, 렌더 중에 `window`를 무조건 읽지 않는다. Server Component를 Client 모듈에서 직접 import하지 않고, 서버 부모가 만든 요소를 `children` 같은 prop으로 전달해 조합할 수 있다. 서버 비밀을 props나 직렬화 결과로 전달하면 Server Component에서도 유출된다.
+
+## 이미지가 늦게 도착해도 화면을 안정적으로 유지하기
+
+추론 결과 이미지가 로드될 때마다 아래 버튼이 밀린다면 이미지 자리를 미리 확보한다. Next.js의 `next/image`에서 가져온 `<Image />`에 `width`와 `height`를 지정하면 브라우저가 종횡비를 미리 알 수 있다. `fill`을 쓸 때는 부모 요소의 크기를 정한다. 이렇게 하면 누적 레이아웃 이동(CLS)을 줄일 수 있다.
+
+`<Image />`는 기본으로 지연 로딩을 사용한다. 반응형 레이아웃에서는 실제 표시 너비에 맞게 `sizes`를 지정해야 브라우저가 `srcset` 후보 중 알맞은 크기를 고를 수 있다. 기본 이미지 최적화 기능은 브라우저가 지원하면 WebP를 제공할 수 있다. AVIF를 쓰려면 지원 형식에 추가한다.
 
 ## Route Handlers
 

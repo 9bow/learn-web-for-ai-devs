@@ -11,15 +11,18 @@ prerequisites:
   - "04-02-l4-l7-load-balancer"
 estimated_minutes: 20
 references:
+  - title: "PyJWT decode options"
+    url: "https://pyjwt.readthedocs.io/en/stable/api.html"
+    accessed: "2026-12-26"
   - title: "Redis — Sessions with Redis"
     url: "https://redis.io/learn/develop/python/fastapi"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "JWT — Introduction to JSON Web Tokens"
     url: "https://jwt.io/introduction"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "The Twelve-Factor App — VI. Processes"
     url: "https://12factor.net/processes"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 ## 세션을 메모리에 두면 생기는 문제
@@ -108,22 +111,22 @@ async def get_session(session_id: str = Cookie(None)) -> dict | None:
     return json.loads(raw) if raw else None
 ```
 
-Redis는 인메모리 데이터 구조 저장소라 세션 조회가 수 밀리초 이내에 완료됩니다. TTL(Time To Live)로 만료도 자동 처리합니다.
+Redis 세션 조회 지연은 네트워크와 부하를 포함해 측정합니다. TTL(Time To Live)로 만료도 자동 처리합니다.
 
-## JWT: 서버 저장 없는 Stateless 인증
+## JWT와 세션 저장소
 
-JWT(JSON Web Token)는 세션 저장 자체를 없애는 접근입니다. 인증 정보를 서명된 토큰에 담아 클라이언트에 주고, 클라이언트가 매 요청마다 토큰을 전송합니다.
+자체 포함형 JWT(JSON Web Token)는 매번 세션 저장소를 조회하지 않고도 검증할 수 있습니다. 인증 정보를 서명된 토큰에 담아 클라이언트에 주고, 클라이언트가 매 요청마다 토큰을 전송합니다.
 
 ```text
 [JWT 흐름]
 
 1. 로그인 → 서버 → JWT 생성 후 클라이언트에 전달
-   JWT payload: {user_id: 42, role: "admin", exp: 1234567890}
-   JWT signature: HMAC-SHA256(header.payload, SECRET_KEY)
+   JWT payload: sub에는 사용자 ID "42", exp에는 만료 시각을 기록
+   서버가 HS256으로 서명
 
 2. API 요청 → Authorization: Bearer <JWT>
-   → 서버는 서명 검증만 (DB/Redis 조회 없음)
-   → 유효하면 payload에서 user_id 추출
+   → 서버에서 허용한 알고리즘으로 서명과 필수 항목, 만료 시각을 확인
+   → 유효하면 sub에서 사용자 ID를 읽고 요청별 접근 권한을 확인
 ```
 
 ```python
@@ -142,14 +145,19 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 def verify_token(token: str) -> dict:
-    return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token, SECRET_KEY, algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub"]},
+    )
 ```
+
+실습에서는 `exp`와 `sub`를 필수로 지정해 두 항목이 하나라도 빠지면 검증에 실패합니다. 발급자와 대상 서비스까지 지정하는 방법은 07-05에서 다룹니다.
 
 자체 포함형 JWT의 **기본 검증 경로**는 세션 저장소를 요구하지 않습니다. 서버가 늘어나도 각 인스턴스가 같은 검증 키로 서명과 만료를 확인할 수 있습니다. 다만 계정 비활성화, 강제 로그아웃, 토큰 폐기 목록을 즉시 반영하려면 DB나 Redis 조회를 추가할 수 있으므로 JWT를 쓴다고 애플리케이션 전체가 자동으로 무상태가 되는 것은 아닙니다.
 
 | 방식 | 서버 상태 | 토큰 무효화 | 확장성 |
 |------|----------|------------|--------|
-| 메모리 세션 | 있음 (WAS 메모리) | 즉시 가능 | 불가 |
+| 메모리 세션 | 있음 (WAS 메모리) | 즉시 가능 | 동일 서버로 보내거나 상태를 공유해야 함 |
 | Redis 세션 | 있음 (Redis) | 즉시 가능 | 가능 |
 | 자체 포함형 JWT | 기본 검증에는 없음 | 별도 폐기 저장소가 없으면 만료 전까지 어려움 | 높음 |
 
@@ -186,7 +194,7 @@ async def generate_response(session_id: str, user_message: str) -> str:
     # 추론 (워커 메모리에 상태 없음)
     reply = await model.generate(messages + [{"role": "user", "content": user_message}])
 
-    # 상태를 외부에 저장
+    # 사용자 메시지와 응답을 함께 저장
     await redis_client.rpush(
         f"history:{session_id}",
         json.dumps({"role": "user", "content": user_message}),
@@ -208,3 +216,5 @@ Stateless 추론 워커는 오토스케일링과도 궁합이 좋습니다. 트�
 - Redis 세션 외부화는 WAS 상태를 없애고 어떤 인스턴스도 동일한 세션을 조회할 수 있게 한다.
 - 자체 포함형 JWT는 기본 검증에 세션 저장소가 필요 없어 확장에 유리하지만, 즉시 폐기를 구현하면 별도 상태 저장소가 필요하다.
 - ML 추론 워커도 대화 이력을 Redis나 DB에 저장해 Stateless를 유지해야 오토스케일링이 가능하다.
+
+대화 ID 소유자를 먼저 인가합니다. 같은 대화의 동시 요청은 순서·버전 충돌 정책을 적용해야 합니다. 외부 저장소 사용만으로 이 경쟁 조건이 사라지지 않습니다.

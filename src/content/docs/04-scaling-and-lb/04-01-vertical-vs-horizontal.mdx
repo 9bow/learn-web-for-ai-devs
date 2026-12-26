@@ -5,18 +5,27 @@ sidebar:
   order: 1
 learning_objectives:
   - "수직 확장과 수평 확장의 차이와 각각의 한계를 설명할 수 있다"
-  - "GPU 서버 특성상 ML 추론이 수직 확장을 먼저 고려해야 하는 이유를 설명할 수 있다"
+  - "모델 메모리 조건에 따라 ML 추론의 확장 전략이 달라지는 이유를 설명할 수 있다"
   - "배치 처리와 수평 확장을 결합한 ML 추론 스케일링 전략을 구성할 수 있다"
 prerequisites:
   - "02-05-nginx-practical-config"
 estimated_minutes: 18
 references:
-  - title: "AWS — Scale Up vs Scale Out"
-    url: "https://aws.amazon.com/ko/compare/the-difference-between-scaling-horizontally-vs-vertically/"
-    accessed: "2026-04-14"
-  - title: "NVIDIA — Multi-GPU Inference"
-    url: "https://developer.nvidia.com/blog/maximizing-deep-learning-inference-performance-with-nvidia-model-navigator/"
-    accessed: "2026-04-14"
+  - title: "NVIDIA Triton Inference Server - Dynamic Batcher and Queue Policy"
+    url: "https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/batcher.html"
+    accessed: "2026-12-26"
+  - title: "AWS Auto Scaling Benefits"
+    url: "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
+    accessed: "2026-10-05"
+  - title: "vLLM OpenAI-Compatible Server"
+    url: "https://docs.vllm.ai/en/latest/serving/online_serving/openai_compatible_server/"
+    accessed: "2026-10-05"
+  - title: "Amazon RDS - Read replicas"
+    url: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+    accessed: "2026-12-26"
+  - title: "Microsoft Azure Architecture Center - Sharding pattern"
+    url: "https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding"
+    accessed: "2026-12-26"
 ---
 
 서비스 트래픽이 늘어날 때 "서버를 더 크게 만들 것인가, 서버를 더 많이 만들 것인가"는 기본적인 인프라 의사결정이다. 병목·장애 허용 범위·비용을 먼저 측정해야 한다. GPU 기반 추론에서는 가중치와 KV 캐시가 차지하는 메모리도 판단 기준이다.
@@ -36,12 +45,12 @@ Before:             After (Scale Up):
 
 **장점:**
 - 자원을 한 호스트에 모을 수 있음. 멀티 GPU 활용에는 병렬화 지원과 구성이 필요
-- 낮은 지연(네트워크 없이 GPU 간 NVLink로 통신)
+- 같은 호스트에서 GPU끼리 통신할 수 있음. 실제 지연은 NVLink 등 연결 방식과 모델 분할에 따라 달라짐
 - 상태 공유 단순(동일 프로세스 내 메모리)
 
 **단점:**
 - 하드웨어 한계가 명확함(단일 서버에 GPU를 무한정 추가 불가)
-- 비용이 비선형으로 증가(4xA100이 1xA100의 4배 비용이 아님, 더 비쌈)
+- 비용은 장비·클라우드 인스턴스·운영 조건에 따라 달라짐
 - 단일 장애점(SPOF)
 
 ## 수평 확장 (Scale Out)
@@ -71,6 +80,12 @@ Before:             After (Scale Out):
 - 네트워크 오버헤드 추가
 - 모델 가중치를 각 인스턴스에 로드해야 함 (콜드 스타트 문제)
 
+### 데이터베이스를 수평 확장할 때
+
+추론 이력을 조회하는 요청이 많다면 **읽기 복제본**(Read Replica)으로 조회 부하를 나눌 수 있다. 비동기 복제에서는 방금 저장한 결과가 아직 보이지 않을 수 있으므로 저장 직후의 조회는 원본 DB로 보낸다.
+
+쓰기나 저장 용량이 병목이라면 **샤딩**(Sharding)을 검토한다. 예를 들어 `user_id`를 기준으로 사용자마다 이력을 저장할 DB를 정한다. 특정 사용자에게 요청이 집중되면 한 DB에 부하가 쏠릴 수 있다. 여러 DB에 걸쳐 데이터를 변경할 때는 일관성을 어떻게 유지할지도 정해야 한다.
+
 ## ML 추론에서 수직 확장을 먼저 고려하는 이유
 
 일반 웹 서비스와 달리 ML 추론은 수직 확장을 먼저 검토해야 하는 특수한 상황이 있다.
@@ -98,9 +113,9 @@ GPU는 병렬 연산에 특화되어 있다. 단일 GPU에 요청을 모아서 �
 
 ```text
 측정 조건: 모델·정밀도·GPU·입력/출력 길이·동시 요청 수를 고정
-측정 지표: 총 tokens/sec, 요청당 tokens/sec, TTFT, 토큰 간 지연, p95
+측정 지표: 요청/초, 총 tokens/sec, 요청당 tokens/sec, TTFT, 토큰 간 지연, p95, VRAM
 
-→ 배치 크기를 늘리며 처리량과 지연·메모리를 함께 비교
+→ 배치 크기에 따른 처리량과 메모리를 비교하고 사용자별 지연 목표가 지켜지는지 확인
 ```
 
 ### 현실적인 ML 추론 스케일링 전략
@@ -124,6 +139,8 @@ Phase 3: 하이브리드
 
 ## 비용 관점 비교
 
+같은 날짜에 공급자·지역·GPU·예약 조건별 견적을 비교한다. 모델을 올릴 수 있는 최소 용량과 목표 처리량을 먼저 측정하고, 유휴 비용과 콜드 스타트, 장애 복구 비용도 포함한다.
+
 ```text
 가정한 비용 계산 예시. 실제 요금이나 같은 처리량을 보장하는 비교가 아님:
 시나리오: 목표 처리량을 부하 테스트로 먼저 확인
@@ -145,7 +162,7 @@ Phase 3: 하이브리드
 ## 핵심 정리
 
 - 수직 확장은 단일 서버 자원 증가, 수평 확장은 서버 대수 증가다
-- 일반 웹 서비스는 Stateless 설계로 수평 확장이 기본 전략이다
-- ML 추론은 모델 크기(VRAM 제약)와 배치 효율 때문에 수직 확장을 먼저 고려한다
+- 상태를 외부에 둔 웹 서비스는 수평 확장이 쉽지만 운영 비용과 병목을 함께 본다
+- ML 추론에서 단일 GPU 용량이 부족하면 양자화나 모델 분할로 필요한 메모리를 줄일 수 있는지 확인한다
 - vLLM의 continuous batching으로 단일 GPU 활용률을 최대화한 뒤 수평 확장한다
 - 실제 운영에서는 수직 확장(멀티 GPU)과 수평 확장(인스턴스 복제)을 단계적으로 조합한다

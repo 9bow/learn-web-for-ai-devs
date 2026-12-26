@@ -39,13 +39,13 @@
     "id": "q4",
     "question": "SSE(Server-Sent Events)의 data 형식으로 올바른 것은?",
     "options": [
-      "Content-Type: text/event-stream 으로 전송하며, 각 이벤트는 data: 로 시작하고 빈 줄로 구분된다",
+      "Content-Type: text/event-stream이며 data 필드와 빈 줄로 이벤트를 구분한다",
       "JSON 배열로 일괄 전송된다",
       "WebSocket 프레임 형식과 동일하다",
       "바이너리 프로토콜을 사용한다"
     ],
     "answer": 0,
-    "explanation": "SSE는 text/event-stream MIME 타입으로 스트리밍하며, 이벤트는 'data: 내용\\n\\n' 형식이다. 이벤트 타입(event:), ID(id:), 재연결 시간(retry:) 필드도 지원한다. 단순 텍스트라 디버깅도 쉽다."
+    "explanation": "SSE는 UTF-8 텍스트입니다. 이벤트에는 data 외에도 event·id·retry와 주석이 있으며 여러 data 줄을 이어 붙입니다. JSON은 이 과정에서 선택한 payload 형식이지 SSE의 필수 조건이 아닙니다."
   },
   {
     "id": "q5",
@@ -99,25 +99,25 @@
     "id": "q9",
     "question": "HTTP/1.1 Keep-Alive와 HTTP/2 멀티플렉싱의 차이는?",
     "options": [
-      "Keep-Alive는 TCP 연결을 재사용하지만 요청은 순차적이며, HTTP/2는 하나의 연결에서 요청/응답을 병렬로 처리한다",
+      "Keep-Alive는 연결 재사용이며 HTTP/1.1은 pipelining해도 응답 순서 제약이 있다. HTTP/2는 여러 스트림을 다중화한다",
       "Keep-Alive는 HTTP/2 전용 기능이다",
       "멀티플렉싱은 여러 TCP 연결을 동시에 사용한다",
       "Keep-Alive와 멀티플렉싱은 동일한 기능이다"
     ],
     "answer": 0,
-    "explanation": "HTTP/1.1 Keep-Alive는 연결 재사용으로 핸드셰이크 오버헤드를 줄이지만, 여전히 요청은 순차적(HOL blocking)이다. HTTP/2 멀티플렉싱은 스트림 개념으로 하나의 TCP 연결에서 수십 개의 요청/응답을 동시에 인터리빙한다."
+    "explanation": "HTTP/1.1 Keep-Alive는 연결을 재사용합니다. 일반적인 비파이프라인 사용은 순차적이고 pipelining을 사용해도 응답을 요청 순서대로 보내야 합니다. HTTP/2는 스트림별 프레임을 다중화해 이 응답 순서 제약을 줄이지만 TCP 손실에 따른 HOL은 남습니다."
   },
   {
     "id": "q10",
     "question": "SSE에서 클라이언트 연결이 끊어졌을 때의 재연결 동작은?",
     "options": [
       "재연결은 클라이언트가 수동으로 구현해야 한다",
-      "EventSource API는 연결 끊김을 자동 감지하고 재연결을 시도하며, Last-Event-ID 헤더로 이어받을 수 있다",
+      "EventSource는 일반적인 연결 끊김에 재연결을 시도하며 마지막 이벤트 ID를 서버에 전달할 수 있다",
       "연결이 끊어지면 서버가 클라이언트에 재연결 신호를 보낸다",
       "SSE는 연결 유지를 보장하므로 재연결이 필요 없다"
     ],
     "answer": 1,
-    "explanation": "EventSource는 재연결을 시도하고 서버가 제공한 id를 Last-Event-ID로 보낸다. 서버가 해당 이벤트 이력을 보존·재전송하도록 구현해야 이어받을 수 있다. fetch 기반 POST 스트림에는 자동 재연결이 내장되지 않는다."
+    "explanation": "EventSource는 재연결을 시도하고 이벤트 id가 있으면 Last-Event-ID를 보냅니다. 대기 시간은 사용자 에이전트의 초기값 및 retry 필드에 따라 달라집니다. 서버가 이벤트를 보관하고 재전송해야 이어받기가 가능합니다. fetch 스트림은 자동 재연결하지 않습니다."
   },
   {
     "id": "q11",
@@ -160,12 +160,12 @@
     "question": "HTTP/3(QUIC)의 주요 개선점은?",
     "options": [
       "TCP를 개선하여 더 빠른 연결을 제공한다",
-      "UDP 기반 QUIC 프로토콜로 TCP의 HOL blocking 문제를 해결하고 연결 수립 시간을 줄인다",
+      "UDP 기반 QUIC으로 스트림 간 전송 순서 의존성을 줄이고 연결 수립을 단축할 수 있다",
       "HTTP/2의 암호화를 제거하여 속도를 높인다",
       "서버 푸시를 제거하여 단순화한다"
     ],
     "answer": 1,
-    "explanation": "QUIC은 스트림 간 패킷 손실 영향을 분리한다. 0-RTT는 조건에 맞는 재개 연결에서만 사용할 수 있고 재전송 공격 위험도 고려해야 한다. 모든 연결이 0-RTT가 되거나 지연이 항상 낮아지는 것은 아니다."
+    "explanation": "QUIC에서는 한 스트림의 데이터가 누락돼도 다른 스트림에서 이미 수신한 데이터를 전달할 수 있다. 같은 스트림 안에서는 순서를 기다릴 수 있다. 0-RTT는 조건에 맞는 재개 연결에서만 사용할 수 있고 재전송 위험을 고려해야 한다."
   },
   {
     "id": "q15",
@@ -202,5 +202,17 @@
     ],
     "answer": 3,
     "explanation": "스트림을 정리하면 isStreaming은 거짓이 된다. 이 실습에서 completed는 [DONE]을 받은 경우에만 참이므로 부분 응답을 완성본으로 저장하면 안 된다."
+  },
+  {
+    "id": "q18",
+    "question": "HTTP/2 멀티플렉싱에서도 남는 HOL blocking은?",
+    "options": [
+      "HTTP/2에서 여러 스트림을 사용할 수 없는 문제",
+      "HTTP/2에는 TCP 손실의 영향이 전혀 없다",
+      "모든 요청마다 새 TLS 연결을 만드는 문제",
+      "TCP 패킷 손실 시 같은 TCP 연결의 스트림들이 전달을 기다리는 문제"
+    ],
+    "answer": 3,
+    "explanation": "HTTP/2는 HTTP/1.1의 응답 순서 제약을 줄이지만 TCP 수준의 HOL blocking은 남습니다. HTTP/3의 QUIC은 스트림별 전달로 이 제약을 줄입니다."
   }
 ]

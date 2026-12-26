@@ -13,13 +13,13 @@ estimated_minutes: 20
 references:
   - title: "nginx Documentation: Beginner's Guide"
     url: "https://nginx.org/en/docs/beginners_guide.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Uvicorn Documentation"
-    url: "https://www.uvicorn.org/"
-    accessed: "2026-04-14"
+    url: "https://uvicorn.dev/"
+    accessed: "2026-10-05"
   - title: "FastAPI: Server Workers"
     url: "https://fastapi.tiangolo.com/deployment/server-workers/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Uvicorn Deployment"
     url: "https://uvicorn.dev/deployment/"
     accessed: "2026-10-23"
@@ -111,7 +111,7 @@ FastAPI는 ASGI 앱이므로 Uvicorn·Hypercorn 같은 ASGI 서버가 필요합�
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
 ```
 
-위 명령은 한 워커를 실행합니다. Uvicorn은 프로덕션에서도 사용할 수 있으며 `--workers N`으로 다중 프로세스를 관리합니다. 동기 CPU 작업을 `async def`에 넣는다고 병렬 처리가 되지는 않습니다.
+위 명령은 한 워커를 실행합니다. 워커 수와 모델 라이브러리 내부의 CPU 스레드 수는 별개입니다. Uvicorn은 프로덕션에서도 사용할 수 있으며 `--workers N`으로 다중 프로세스를 관리합니다. 동기 CPU 작업을 `async def`에 넣는다고 병렬 처리가 되지는 않습니다.
 
 ### Gunicorn + Uvicorn Worker 조합
 
@@ -143,7 +143,7 @@ Gunicorn (마스터 프로세스)
 gunicorn app.main:app --workers 1 --worker-class uvicorn_worker.UvicornWorker
 ```
 
-다음은 별도 HTTP 추론 서버로 요청을 전달하는 발췌 예제입니다.
+다음은 별도 HTTP 추론 서버로 요청을 전달하는 발췌 예제입니다. Triton에 `classifier`라는 모델을 배포했다면 요청 경로는 `/v2/models/classifier/infer`이며 본문 형식도 해당 모델의 입력 계약에 맞춥니다.
 
 ```python
 # Triton이라면 HTTP API는 통상 8000, gRPC API는 통상 8001을 사용한다.

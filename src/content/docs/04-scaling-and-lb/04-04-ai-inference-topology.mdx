@@ -11,15 +11,18 @@ prerequisites:
   - "04-03-stateless-design"
 estimated_minutes: 20
 references:
+  - title: "NVIDIA Triton Inference Server - Dynamic Batcher and Queue Policy"
+    url: "https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/batcher.html"
+    accessed: "2026-12-26"
   - title: "AWS — Auto Scaling for EC2"
     url: "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "AWS — Application Load Balancer"
     url: "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Celery — Distributed Task Queue"
     url: "https://docs.celeryq.dev/en/stable/getting-started/introduction.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Route 53 Routing to CloudFront"
     url: "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-cloudfront-distribution.html"
     accessed: "2026-10-23"
@@ -169,12 +172,12 @@ VectorDB (pgvector 또는 Pinecone):
   - 문서 임베딩 저장 (RAG 시스템)
   - 코사인 유사도 기반 검색
   - pgvector: PostgreSQL 확장, 기존 RDS에서 운영 가능
-  - Pinecone: 관리형 서비스, 대규모에서 운영 부담 없음
+  - Pinecone: 관리형 서비스, 대규모에서 운영 부담을 줄이지만 비용·보안·데이터 정책 관리 필요
 ```
 
 ## 장시간 추론을 위한 큐 패턴
 
-HTTP 자체에 30~60초의 일괄 제한은 없습니다. 브라우저·CDN·로드밸런서·프록시·앱의 유휴 및 전체 제한을 확인해야 합니다. 장시간 작업을 연결 수명과 분리하고 재시도·복구하려면 지속성 있는 큐가 유용합니다.
+HTTP 자체에 30~60초의 일괄 제한은 없습니다. 브라우저·CDN·로드밸런서·프록시·앱의 유휴 및 전체 제한을 확인해야 합니다. 장시간 작업을 연결 수명과 분리하고 재시도·복구하려면 지속성 있는 큐가 유용합니다. 큐를 두더라도 대기열이 계속 길어질 수 있습니다. 대기 시간과 메모리 사용량을 측정해 큐 길이, 워커의 동시 처리 수, 배치 크기를 정하고 한도를 넘는 요청은 거절하거나 나중에 다시 받습니다.
 
 ```text
 [큐 패턴 흐름]

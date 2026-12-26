@@ -13,25 +13,28 @@ estimated_minutes: 25
 references:
   - title: "OWASP Top Ten"
     url: "https://owasp.org/www-project-top-ten/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "FastAPI 보안 가이드"
     url: "https://fastapi.tiangolo.com/tutorial/security/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "RFC 8725: JSON Web Token Best Current Practices"
     url: "https://datatracker.ietf.org/doc/html/rfc8725"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "W3C Trusted Types"
     url: "https://www.w3.org/TR/trusted-types/"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "OWASP Top 10 for LLM Applications"
     url: "https://genai.owasp.org/llm-top-10/"
-    accessed: "2026-08-28"
+    accessed: "2026-10-05"
   - title: "FastAPI Password Hashing"
     url: "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/"
     accessed: "2026-10-23"
   - title: "OWASP Password Storage Cheat Sheet"
     url: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
     accessed: "2026-10-23"
+  - title: "OWASP SSRF Prevention"
+    url: "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+    accessed: "2026-10-05"
 ---
 
 ML 모델을 서빙하는 서비스도 결국은 웹 서비스다. 추론 속도를 1ms 줄이는 것도 중요하지만, 인증 우회 한 방에 전체 시스템이 뚫리면 의미가 없다. 이 챕터는 **OWASP Top 10** 기준으로 AI/웹 서비스에서 자주 만나는 보안 위협과 FastAPI 기반 대응법을 다룬다.
@@ -95,7 +98,7 @@ async def get_user_bad(username: str, db: AsyncSession):
 # 안전한 코드 — SQLAlchemy ORM 또는 파라미터 바인딩
 async def get_user_safe(username: str, db: AsyncSession):
     result = await db.execute(
-        select(User).where(User.username == username)  # ORM이 자동 이스케이프
+        select(User).where(User.username == username)  # ORM이 값을 바인딩
     )
     return result.scalar_one_or_none()
 
@@ -210,3 +213,5 @@ ML 추론 엔드포인트도 rate limiting을 적용한다. GPU 자원을 무한
 - **비밀번호** — 평문과 MD5/SHA-1은 금지한다. 새 시스템은 memory-hard 해싱을 우선 검토하고 bcrypt는 호환 요구에 맞춰 쓴다.
 - **Rate limiting** — 로그인과 ML 추론 엔드포인트에는 반드시 적용한다.
 - 보안은 체크리스트로 관리한다. 기억에 의존하면 놓친다.
+
+SameSite는 보조 방어입니다. 쿠키 인증의 변경 요청은 CSRF 토큰·Origin 검증을 함께 설계하고 GET으로 상태를 바꾸지 않습니다. IP rate limit은 공유 NAT와 신뢰 프록시를 고려하며 여러 워커에서는 공유 저장소를 사용합니다. 외부 URL 도구는 SSRF(서버 측 요청 위조)를 막도록 허용 목적지·사설 주소·redirect·DNS 변경을 검사합니다.

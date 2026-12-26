@@ -13,10 +13,10 @@ estimated_minutes: 40
 references:
   - title: "SQLAlchemy 2.0 Mapped Columns"
     url: "https://docs.sqlalchemy.org/en/20/orm/mapped_attributes.html"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
   - title: "Pydantic v2 모델"
     url: "https://docs.pydantic.dev/latest/concepts/models/"
-    accessed: "2026-04-14"
+    accessed: "2026-10-05"
 ---
 
 백엔드의 여섯 파일을 순서대로 완성한다. 각 파일은 단일 책임을 갖는다.
@@ -60,7 +60,7 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 ```
 
-`DATABASE_URL`은 실제 저장 위치를 환경변수에서 읽는다. SQLite 경로의 부모 디렉터리는 미리 준비한다. `check_same_thread=False`는 다른 스레드에서 연결을 사용할 수 있도록 허용하며, 하나의 Session을 동시에 공유해도 된다는 뜻은 아니다.
+`DATABASE_URL`은 실제 저장 위치를 환경변수에서 읽는다. SQLite 경로의 부모 디렉터리는 미리 준비한다. `check_same_thread=False`는 다른 스레드에서 연결을 사용할 수 있도록 허용하며, 하나의 Session을 동시에 공유해도 된다는 뜻은 아니다. 아래 동기 라우트는 스레드풀에서 실행되고 요청마다 별도 Session을 사용한다.
 
 ## models.py — ORM 모델
 
@@ -149,6 +149,7 @@ def summarize(text: str, max_sentences: int = 2) -> str:
 ```python
 # backend/app/routes.py
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from .models import Todo
@@ -169,7 +170,7 @@ def create_todo(body: TodoCreate, db: Session = Depends(get_db)):
 
 @router.get("", response_model=list[TodoResponse])
 def list_todos(db: Session = Depends(get_db)):
-    return db.query(Todo).order_by(Todo.id.desc()).all()
+    return db.scalars(select(Todo).order_by(Todo.id.desc()).limit(100)).all()
 
 
 @router.get("/{todo_id}", response_model=TodoResponse)

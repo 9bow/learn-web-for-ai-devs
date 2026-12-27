@@ -25,6 +25,7 @@
     "@types/react-dom": "^19.2.3"
   },
   "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "sharp"],
     "overrides": {
       "postcss-selector-parser": "^6.1.6",
       "css-what": "^8.1.0",

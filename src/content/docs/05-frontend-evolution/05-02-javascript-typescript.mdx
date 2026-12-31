@@ -8,7 +8,7 @@ learning_objectives:
   - "TypeScript의 컴파일 타임 검증, 타입 추론, 구조적 타이핑의 핵심 개념을 이해한다"
   - "Python type hints와 TypeScript를 비교해 ML 엔지니어 관점에서 TS 도입 효과를 설명할 수 있다"
 prerequisites:
-  - "05-01-mpa-origins"
+  - "05-06-html-css-accessibility"
 estimated_minutes: 20
 references:
   - title: "TypeScript 공식 핸드북"
@@ -60,7 +60,7 @@ function getUser(id) {
 
 // 여기저기 흩어진 호출부 — 아무 오류 없이 컴파일됨
 const user = getUser(1)
-console.log(user.email.toUpperCase()) // 런타임 오류: Cannot read property 'toUpperCase' of undefined
+console.log(user.email.toUpperCase()) // 런타임 오류: Cannot read properties of undefined (reading 'toUpperCase')
 ```
 
 IDE가 자동 리팩토링을 해줄 수 없다. `email`을 사용하는 곳이 200군데라면, 그 중 하나라도 빠뜨리면 운영 중에 오류가 터진다.
@@ -179,12 +179,15 @@ TypeScript는 타입 정보와 도구 지원으로 다음 작업을 도울 수 �
 ## TypeScript 컴파일 과정
 
 ```bash
-# .ts 파일을 .js 파일로 변환
-npx tsc src/index.ts
+# 프로젝트에 설치한 컴파일러로 타입 검사 (JS 파일은 만들지 않음)
+npm install -D typescript
+npx tsc --noEmit
 
 # 또는 번들러(Vite, webpack)가 자동으로 처리
 npm run build
 ```
+
+[TypeScript 7](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)부터 `tsc`는 Go로 다시 작성한 네이티브 컴파일러다. 언어 문법은 같고 전체 빌드가 보통 8~12배 빨라졌다고 발표했다.
 
 브라우저용 TypeScript는 JavaScript로 변환되고 타입 정보는 제거된다. Vite의 변환만으로 타입 검사가 수행되는 것은 아니므로 `tsc --noEmit` 또는 템플릿의 타입 검사 명령도 실행한다. `response.json() as MyType`는 형식을 검사하지 않으므로 외부 JSON은 런타임 검증이 별도로 필요하다.
 

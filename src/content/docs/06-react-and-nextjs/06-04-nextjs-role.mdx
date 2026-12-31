@@ -7,16 +7,20 @@ learning_objectives:
   - "App Router의 파일 기반 라우팅 구조를 이해한다"
   - "SSR/SSG/ISR의 차이와 선택 기준을 설명한다"
   - "React Server Components와 Client Components의 차이를 구분한다"
+  - "Server Function에서 인증·인가·입력 검증을 다시 수행해야 하는 이유를 설명한다"
 prerequisites:
   - "06-03-why-frontend-server"
-estimated_minutes: 20
+estimated_minutes: 25
 references:
   - title: "Next.js 공식 문서 - App Router"
     url: "https://nextjs.org/docs/app"
     accessed: "2026-10-05"
-  - title: "Next.js 공식 문서 - Rendering"
-    url: "https://nextjs.org/docs/app/building-your-application/rendering"
-    accessed: "2026-10-05"
+  - title: "Next.js Data Security"
+    url: "https://nextjs.org/docs/app/guides/data-security"
+    accessed: "2026-12-31"
+  - title: "Next.js Proxy"
+    url: "https://nextjs.org/docs/app/getting-started/proxy"
+    accessed: "2026-12-31"
   - title: "Next.js Caching with Cache Components"
     url: "https://nextjs.org/docs/app/getting-started/caching"
     accessed: "2026-12-26"
@@ -282,6 +286,61 @@ AI 엔지니어 관점에서 API Routes의 주요 용도:
 
 복잡한 비즈니스 로직과 ML 처리는 FastAPI에, UI 관련 API는 Next.js API Routes에 두는 것이 일반적이다.
 
+## Server Functions: 폼과 변경 작업
+
+데이터를 바꿀 때는 Route Handler 대신 **Server Function**을 호출할 수 있다. `'use server'`를 선언한 비동기 함수이며, 폼의 `action`에 연결하면 Server Action이라고도 부른다. React가 함수 호출을 POST 요청으로 바꿔 준다.
+
+```tsx
+// app/todos/actions.ts
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { getSession } from '@/lib/session'
+import { renameTodo } from '@/lib/todos'
+
+export async function renameTodoAction(formData: FormData) {
+  const session = await getSession()
+  if (!session) throw new Error('로그인이 필요합니다')
+
+  const id = Number(formData.get('id'))
+  const title = String(formData.get('title') ?? '').trim()
+  if (!Number.isInteger(id) || title.length < 1 || title.length > 200) {
+    throw new Error('입력을 확인하세요')
+  }
+
+  // UPDATE ... WHERE id = ? AND owner_id = ?
+  const changed = await renameTodo({ id, title, ownerId: session.userId })
+  if (!changed) throw new Error('할 일을 찾을 수 없습니다')
+
+  revalidatePath('/todos')
+}
+```
+
+```tsx
+// app/todos/rename-form.tsx
+import { renameTodoAction } from './actions'
+
+export function RenameForm({ id, title }: { id: number; title: string }) {
+  return (
+    <form action={renameTodoAction}>
+      <input type="hidden" name="id" value={id} />
+      <label>
+        제목 <input name="title" defaultValue={title} required maxLength={200} />
+      </label>
+      <button type="submit">저장</button>
+    </form>
+  )
+}
+```
+
+함수처럼 보이지만 **외부에서 직접 POST할 수 있는 공개 엔드포인트**다. 페이지에서 로그인을 검사했더라도 Server Function에는 적용되지 않는다. 함수마다 인증, 소유자 확인, 입력 검증을 다시 한다. 숨은 입력의 `id`도 사용자가 바꿀 수 있는 값이다.
+
+Next.js 16에서는 `middleware.ts`의 이름이 `proxy.ts`로 바뀌었다. 리다이렉트나 헤더 수정에 쓰고, 로그인 여부를 미리 살피는 정도까지만 맡긴다. 공식 문서도 세션 관리나 인가 전체를 Proxy에 맡기지 말라고 안내한다.
+
+### 서버에서 실행되는 React는 보안 패치 대상이다
+
+2025년 12월 공개된 [CVE-2025-55182](https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components)는 React Server Components의 요청 해석 결함으로, 인증 없이 원격 코드 실행이 가능했다(CVSS 10.0). Server Function을 직접 만들지 않은 앱도 RSC를 지원하면 영향을 받을 수 있었다. 정적 파일만 배포하는 CSR 앱과 달리 Next.js 서버는 인터넷에 노출된 서버 프로그램이다. `next`·`react` 보안 공지를 구독하고 패치 버전을 바로 배포할 수 있게 해 둔다.
+
 ## 핵심 정리
 
 - **App Router는 파일 경로가 URL이다** — `app/blog/[slug]/page.tsx` → `/blog/my-post`
@@ -289,3 +348,4 @@ AI 엔지니어 관점에서 API Routes의 주요 용도:
 - **Server Components는 서버에서만 실행된다** — 구현 코드는 브라우저 번들에서 제외되고, DB 직접 접근이 가능하다. props·출력으로 비밀이 노출되지 않도록 한다
 - **Client Components는 `'use client'` 를 선언한다** — 인터랙션, 브라우저 API, Hook 사용 가능
 - **Route Handlers는 App Router의 HTTP 엔드포인트다** — FastAPI 프록시나 간단한 처리에 활용한다
+- **Server Function은 공개 POST 엔드포인트다** — 함수 안에서 인증·소유자·입력을 다시 검사한다

@@ -12,8 +12,8 @@ prerequisites:
 estimated_minutes: 20
 references:
   - title: "Next.js 공식 문서 - Rendering"
-    url: "https://nextjs.org/docs/app/building-your-application/rendering"
-    accessed: "2026-10-05"
+    url: "https://nextjs.org/docs/app/getting-started/server-and-client-components"
+    accessed: "2026-12-31"
   - title: "web.dev - Rendering on the Web"
     url: "https://web.dev/rendering-on-the-web/"
     accessed: "2026-10-05"
@@ -28,7 +28,7 @@ React로 만든 앱은 처음에 순수 SPA(Single Page Application)로 배포�
 SPA의 초기 HTML은 거의 비어 있다.
 
 ```html
-<!-- Create React App이 서빙하는 index.html -->
+<!-- Vite가 빌드한 index.html -->
 <!DOCTYPE html>
 <html>
   <head>
@@ -36,7 +36,7 @@ SPA의 초기 HTML은 거의 비어 있다.
   </head>
   <body>
     <div id="root"></div>  <!-- 비어 있음 -->
-    <script src="/static/js/main.chunk.js"></script>
+    <script type="module" src="/assets/index-Cd3Bk9fA.js"></script>
   </body>
 </html>
 ```
@@ -140,7 +140,7 @@ AI 모델을 FastAPI로 서빙할 때 Next.js가 항상 필요한 것은 아니�
 
 ```text
 시나리오 A: 내부 대시보드 / ML 실험 UI
-  → CSR(Create React App / Vite) 충분
+  → CSR(Vite) 충분
   → SEO 불필요, 팀 내부 사용
   → 정적 빌드를 nginx로 서빙
 
@@ -153,6 +153,8 @@ AI 모델을 FastAPI로 서빙할 때 Next.js가 항상 필요한 것은 아니�
   → Gradio, Streamlit 같은 Python UI 도구
   → 각 UI 도구의 서버로 실행하며 FastAPI 통합 여부는 별도 확인
 ```
+
+예전 자료에 자주 나오는 Create React App은 [공식적으로 지원이 중단(deprecated)](https://create-react-app.dev/)되었으므로 새 프로젝트에는 Vite나 프레임워크를 사용한다.
 
 이 커리큘럼의 실습(섹션 09)은 시나리오 A다. nginx + Vite 빌드 + FastAPI 조합으로, Next.js 없이 완전한 풀스택 구조를 만든다. Next.js는 SEO와 성능 요구사항이 생길 때 도입한다.
 

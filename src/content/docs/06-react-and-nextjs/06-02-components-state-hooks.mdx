@@ -214,12 +214,14 @@ interface TodoItemProps {
 function TodoItem({ todo, onToggle, onDelete }: TodoItemProps) {
   return (
     <li style={{ textDecoration: todo.done ? 'line-through' : 'none' }}>
-      <input
-        type="checkbox"
-        checked={todo.done}
-        onChange={() => onToggle(todo.id)}
-      />
-      {todo.text}
+      <label>
+        <input
+          type="checkbox"
+          checked={todo.done}
+          onChange={() => onToggle(todo.id)}
+        />
+        {todo.text}
+      </label>
       <button onClick={() => onDelete(todo.id)}>삭제</button>
     </li>
   )
@@ -275,7 +277,11 @@ function TodoList() {
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && addTodo()}
+          onKeyDown={e => {
+            // 한글 조합을 확정하는 Enter는 제출로 처리하지 않는다
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) addTodo()
+          }}
+          aria-label="새 할 일"
           placeholder="새 할 일"
         />
         <button onClick={addTodo}>추가</button>
@@ -286,6 +292,7 @@ function TodoList() {
           <button
             key={f}
             onClick={() => setFilter(f)}
+            aria-pressed={filter === f}
             style={{ fontWeight: filter === f ? 'bold' : 'normal' }}
           >
             {f}
@@ -315,6 +322,12 @@ export default TodoList
 ```
 
 위 저장소 예제는 브라우저에서만 초기화하는 CSR 코드다. 초기값 함수에서 먼저 읽어 빈 배열이 기존 데이터를 덮어쓰는 일을 피한다. SSR에서는 첫 서버·클라이언트 렌더를 일치시키고 브라우저 저장소 복원을 별도로 설계한다. 외부에서 수정될 수 있는 localStorage 값에는 JSON 파싱 오류와 스키마 검증도 필요하다.
+
+한글·일본어·중국어처럼 글자를 조합하는 입력기에서는 조합을 확정하는 Enter도 `keydown`으로 들어온다. `isComposing`을 확인하지 않으면 마지막 글자가 중복되거나 덜 입력된 상태로 제출될 수 있다. `<form>`의 `onSubmit`을 쓰면 버튼 클릭과 Enter 제출을 한곳에서 처리할 수 있어 09장의 실습은 폼을 사용한다.
+
+### 메모이제이션은 React Compiler에 먼저 맡긴다
+
+[React Compiler](https://react.dev/learn/react-compiler/introduction)는 빌드할 때 컴포넌트와 값을 자동으로 메모이제이션한다. 공식 문서는 새 코드에서 컴파일러를 기본으로 사용하고, 메모이제이션을 직접 제어해야 할 때만 `useMemo`·`useCallback`을 쓰도록 권한다. 컴파일러는 별도로 설정해야 하며 렌더링 중 값을 직접 변경하는 등 React 규칙을 어긴 코드는 최적화하지 못할 수 있다.
 
 ## 핵심 정리
 

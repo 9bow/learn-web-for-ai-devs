@@ -154,5 +154,29 @@
     ],
     "answer": 1,
     "explanation": "User나 PredictResponse로 타입을 단언해도 외부 입력의 구조는 바뀌지 않는다. Vite의 변환과 tsc의 타입 검사는 별개이며 실제 JSON은 실행 시점에 검증한다."
+  },
+  {
+    "id": "q14",
+    "question": "폼의 textarea에 id와 label은 있지만 name이 없다. new FormData(form)의 결과는?",
+    "options": [
+      "id를 이름으로 써서 값이 들어간다",
+      "label의 글자를 이름으로 써서 값이 들어간다",
+      "이 입력의 값이 빠진다",
+      "제출할 때 브라우저가 오류를 낸다"
+    ],
+    "answer": 2,
+    "explanation": "폼 데이터의 키는 name이다. id는 label 연결과 스크립트의 요소 선택에 쓰이며, name이 없는 입력은 FormData에 포함되지 않는다."
+  },
+  {
+    "id": "q15",
+    "question": "스트리밍되는 LLM 답변을 화면 낭독기 사용자에게 알리는 방법으로 적절한 것은?",
+    "options": [
+      "상태 영역에는 시작·완료·오류처럼 상태가 바뀔 때만 기록한다",
+      "토큰이 올 때마다 role=\"status\" 영역 전체를 바꾼다",
+      "토큰마다 role=\"alert\" 요소를 새로 만든다",
+      "답변 영역에 aria-hidden=\"true\"를 붙인다"
+    ],
+    "answer": 0,
+    "explanation": "토큰마다 알리면 낭독이 끊기거나 반복될 수 있다. 화면에는 토큰을 바로 표시하고, 낭독용 상태 영역에는 진행 상태가 바뀔 때만 알린다."
   }
 ]

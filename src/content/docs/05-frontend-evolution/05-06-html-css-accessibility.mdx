@@ -1,0 +1,253 @@
+---
+title: "HTML·CSS 기초와 접근성: 화면의 뼈대 만들기"
+description: 시맨틱 HTML, 폼, CSS 박스 모델과 Flexbox·Grid, 반응형 레이아웃, 키보드와 화면 낭독기를 고려한 접근성을 하나의 예제로 익힌다.
+sidebar:
+  order: 1.5
+learning_objectives:
+  - "의미에 맞는 HTML 요소를 골라 문서와 폼의 구조를 만들 수 있다"
+  - "박스 모델·Flexbox·Grid로 화면 너비에 맞게 바뀌는 레이아웃을 만들 수 있다"
+  - "이름표·키보드 조작·포커스·명암비를 점검해 접근성 문제를 찾을 수 있다"
+prerequisites:
+  - "05-01-mpa-origins"
+estimated_minutes: 30
+references:
+  - title: "MDN: Structuring content with HTML"
+    url: "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content"
+    accessed: "2026-12-31"
+  - title: "MDN: CSS layout"
+    url: "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout"
+    accessed: "2026-12-31"
+  - title: "W3C: Web Content Accessibility Guidelines (WCAG) 2.2"
+    url: "https://www.w3.org/TR/WCAG22/"
+    accessed: "2026-12-31"
+  - title: "W3C WAI: Labeling Controls"
+    url: "https://www.w3.org/WAI/tutorials/forms/labels/"
+    accessed: "2026-12-31"
+  - title: "W3C: Using ARIA"
+    url: "https://www.w3.org/TR/using-aria/"
+    accessed: "2026-12-31"
+---
+
+React도 Next.js도 마지막에는 HTML과 CSS를 만든다. AI 코딩 도구가 만든 화면에서 버튼이 눌리지 않거나 모바일에서 깨질 때, 원인은 대개 이 두 층에 있다. 이 챕터에서는 추론 요청 화면 하나를 HTML → CSS → 접근성 순서로 완성한다.
+
+```text
+HTML        무엇인가      제목, 폼, 버튼, 표
+CSS         어떻게 보이나  크기, 배치, 색
+JavaScript  어떻게 동작하나 클릭, 요청, 갱신
+```
+
+## 의미에 맞는 HTML
+
+브라우저는 HTML을 읽어 **DOM**(Document Object Model)이라는 트리를 만든다. JavaScript와 CSS, 화면 낭독기, 검색엔진이 모두 이 구조를 사용한다. 모양이 같아도 어떤 요소를 쓰느냐에 따라 동작이 달라진다.
+
+```html
+<!-- 모양만 버튼: Tab으로 이동할 수 없고 Enter로 눌리지 않는다 -->
+<div class="button" onclick="run()">실행</div>
+
+<!-- 진짜 버튼: 포커스, 키보드, 비활성화, 폼 제출을 브라우저가 처리한다 -->
+<button type="submit">실행</button>
+```
+
+| 하고 싶은 일 | 요소 | 주의할 점 |
+|---|---|---|
+| 다른 주소로 이동 | `<a href="...">` | 동작 실행에는 쓰지 않는다 |
+| 동작 실행 | `<button type="button">` | 폼 안에서 `type`을 생략하면 제출 버튼이 된다 |
+| 페이지의 주요 내용 | `<main>` | 화면에 하나만 보이게 한다 |
+| 구획의 제목 | `<h1>`~`<h6>` | 글자 크기가 아니라 단계에 맞춰 고른다 |
+| 행과 열이 있는 데이터 | `<table>` | 레이아웃용으로 쓰지 않는다 |
+
+## 완성할 예제: 추론 요청 화면
+
+한 폴더에 `predict.html`, `predict.css`, `predict.js`를 만든다. 빌드 도구는 필요 없다.
+
+```html
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>감성 분석 데모</title>
+  <link rel="stylesheet" href="predict.css">
+</head>
+<body>
+  <header>
+    <h1>감성 분석 데모</h1>
+  </header>
+
+  <main>
+    <section aria-labelledby="request-title">
+      <h2 id="request-title">요청</h2>
+      <form id="predict-form">
+        <label for="text">분석할 문장</label>
+        <textarea id="text" name="text" rows="4" maxlength="500"
+                  aria-describedby="text-help" required></textarea>
+        <p id="text-help">500자까지 입력할 수 있습니다.</p>
+
+        <fieldset>
+          <legend>모델</legend>
+          <label><input type="radio" name="model" value="fast" checked> 빠른 모델</label>
+          <label><input type="radio" name="model" value="accurate"> 정확한 모델</label>
+        </fieldset>
+
+        <button type="submit">분석하기</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="result-title">
+      <h2 id="result-title">결과</h2>
+      <p id="result" role="status">아직 결과가 없습니다.</p>
+    </section>
+  </main>
+
+  <script type="module" src="predict.js"></script>
+</body>
+</html>
+```
+
+```javascript
+// predict.js: 서버 없이 폼의 동작만 확인한다
+const form = document.querySelector('#predict-form')
+const result = document.querySelector('#result')
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault()  // 전체 페이지 이동을 막는다
+  const data = Object.fromEntries(new FormData(form))
+  // innerHTML이 아니라 textContent를 써서 입력을 글자로만 표시한다
+  result.textContent = `${data.model} 모델에 "${data.text}"를 보냅니다.`
+})
+```
+
+같은 폴더에서 `python -m http.server 5500`을 실행하고 `http://localhost:5500/predict.html`로 접속한다. 파일을 더블클릭해 `file://`로 열면 Chrome은 CORS 규칙에 따라 module 스크립트를 차단한다.
+
+폼에서 확인할 점은 세 가지다.
+
+- 서버로 보내는 이름은 `id`가 아니라 **`name`** 이다. `name`이 없는 입력은 `FormData`에 들어가지 않는다.
+- `label`의 `for`와 입력의 `id`를 연결한다. `placeholder`는 입력을 시작하면 사라지므로 이름표를 대신하지 못한다.
+- `required`와 `maxlength`는 브라우저가 해 주는 편의 기능이다. curl로 우회할 수 있으므로 서버에서 다시 검증한다.
+
+## CSS: 선택하고, 크기를 정하고, 배치한다
+
+```css
+/* predict.css */
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1a1a1a, #f2f2f2);
+  --muted: light-dark(#595959, #b8b8b8);
+  --surface: light-dark(#ffffff, #1e1e1e);
+  --accent: light-dark(#0b57d0, #a8c7fa);
+  --on-accent: light-dark(#ffffff, #062e6f);
+}
+
+body {
+  margin: 0;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--surface);
+}
+
+main {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+/* 너비가 충분할 때만 두 칸으로 나눈다 */
+@media (min-width: 48rem) {
+  main { grid-template-columns: 1fr 1fr; }
+}
+
+form { display: flex; flex-direction: column; gap: 0.75rem; }
+fieldset { display: flex; flex-wrap: wrap; gap: 1rem; }
+textarea { width: 100%; font: inherit; }
+#text-help { margin: 0; color: var(--muted); }
+
+button {
+  align-self: start;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  font: inherit;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+```
+
+### 박스 모델
+
+모든 요소는 네 겹의 상자다.
+
+```text
+┌──────────── margin ────────────┐  다른 요소와의 간격
+│ ┌───────── border ───────────┐ │
+│ │ ┌────── padding ─────────┐ │ │  내용과 테두리 사이
+│ │ │        content         │ │ │
+│ │ └────────────────────────┘ │ │
+│ └────────────────────────────┘ │
+└────────────────────────────────┘
+```
+
+기본값(`content-box`)에서 `width: 100%`에 `padding`을 더하면 부모보다 넓어진다. `box-sizing: border-box`를 지정하면 `width`에 padding과 border가 포함되어 계산이 쉬워진다.
+
+### Flexbox와 Grid 고르기
+
+| 상황 | 선택 |
+|---|---|
+| 버튼 줄, 입력과 버튼처럼 **한 방향**으로 늘어놓기 | Flexbox |
+| 본문과 사이드바, 카드 목록처럼 **행과 열**을 함께 맞추기 | Grid |
+
+스타일이 적용되지 않을 때는 개발자 도구의 Elements 탭에서 요소를 고른다. 취소선이 그어진 규칙은 더 구체적인 선택자나 나중에 온 규칙에 밀린 것이다. `!important`를 붙이기 전에 어떤 규칙이 이겼는지 먼저 확인한다.
+
+### 반응형은 좁은 화면부터
+
+기본 스타일을 좁은 화면에 맞추고 `min-width` 조건으로 칸을 늘린다. `<meta name="viewport">`가 없으면 모바일 브라우저가 넓은 데스크톱 화면을 축소해 보여 주므로 조건이 기대대로 동작하지 않는다. 크기를 `px`로 고정하는 대신 `rem`, `%`, `fr`을 쓰면 사용자가 글자를 키워도 덜 깨진다.
+
+## 접근성: 다른 방법으로 써도 되는가
+
+접근성은 장애가 있는 사용자가 서비스를 쓸 수 있게 하는 일이다. 마우스가 고장 났거나, 햇빛 아래에서 화면을 보거나, 한 손만 쓸 수 있는 사람에게도 도움이 된다. 국제 기준은 W3C의 **WCAG 2.2**이며, 실무에서는 보통 AA 등급을 목표로 삼는다.
+
+| 점검 항목 | WCAG 2.2 AA 기준 | 위 예제의 처리 |
+|---|---|---|
+| 본문 명암비 (1.4.3) | 4.5:1 이상 (큰 글자는 3:1) | `--muted`까지 기준을 넘는 색 사용 |
+| 키보드 조작 (2.1.1) | 모든 기능을 키보드로 사용 | `button`, `textarea`, `input` 사용 |
+| 포커스 표시 (2.4.7) | 현재 위치가 보임 | `:focus-visible` |
+| 누르는 영역 (2.5.8) | 최소 24×24 CSS 픽셀 | 버튼 높이 2.75rem |
+| 상태 메시지 (4.1.3) | 포커스를 옮기지 않아도 전달 | `role="status"` |
+
+### ARIA는 부족한 만큼만
+
+**ARIA**는 HTML만으로 표현하기 어려운 역할과 상태를 보조 기술에 알려 주는 속성이다. 동작을 추가하지는 않는다. `<div role="button">`이라고 써도 키보드 처리는 직접 만들어야 하므로 `<button>`을 쓰는 편이 낫다.
+
+### LLM 답변을 화면 낭독기로 읽기
+
+토큰이 올 때마다 `role="status"` 영역의 글자를 바꾸면 화면 낭독기가 조각을 끊임없이 읽거나 앞부분을 반복할 수 있다. 화면에는 토큰을 바로 보여 주되, 낭독용 영역에는 "답변 생성 중"과 "답변이 완성되었습니다"처럼 상태가 바뀔 때만 알린다.
+
+```html
+<div id="answer"></div>                    <!-- 토큰을 계속 추가 -->
+<p id="answer-status" role="status"></p>   <!-- 시작·완료·오류만 기록 -->
+```
+
+## 실습: 5분 접근성 점검
+
+1. 마우스를 치우고 Tab으로 입력창 → 모델 → 버튼 순서로 이동한다. 라디오 버튼은 방향키로 바꾼다.
+2. 빈 칸으로 제출한다. 브라우저가 어느 입력이 비었는지 알려 주는지 확인한다.
+3. 브라우저 확대를 200%로 올린다. 가로 스크롤 없이 한 칸 레이아웃으로 바뀌는지 본다.
+4. 운영체제를 다크 모드로 바꾸고 글자가 잘 보이는지 확인한다.
+5. `<label for="text">`를 지우고 Lighthouse의 접근성 검사를 실행한다. 어떤 항목이 실패하는지 확인하고 되돌린다.
+
+자동 검사는 이름표 누락이나 명암비처럼 규칙으로 판정할 수 있는 문제만 찾는다. 이름표의 내용이 이해하기 쉬운지, 키보드 순서가 자연스러운지는 1~4번처럼 직접 써 봐야 알 수 있다.
+
+## 핵심 정리
+
+- **요소는 모양이 아니라 의미로 고른다** — 이동은 `a`, 동작은 `button`, 입력에는 `label`을 연결한다
+- **폼은 `name`으로 값을 보낸다** — 브라우저 검증은 편의 기능이므로 서버 검증을 유지한다
+- **한 방향은 Flexbox, 행과 열은 Grid** — `border-box`와 좁은 화면 우선 규칙으로 크기 계산을 단순하게 만든다
+- **접근성은 기본 HTML에서 시작한다** — ARIA는 HTML로 부족할 때만 더하고, 키보드와 확대 화면으로 직접 확인한다
+- **스트리밍 답변은 화면 표시와 낭독 알림을 분리한다** — 토큰마다 알리지 않고 상태가 바뀔 때만 알린다

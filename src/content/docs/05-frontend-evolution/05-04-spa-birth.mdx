@@ -80,7 +80,7 @@ BrowserRouter 같은 history 기반 라우터가 이 API를 사용합니다. has
 
 ```jsx
 // React Router 사용 예시
-import { BrowserRouter, Route, Routes, Link } from "react-router-dom"
+import { BrowserRouter, Route, Routes, Link } from "react-router"
 
 function App() {
   return (
@@ -97,6 +97,8 @@ function App() {
   )
 }
 ```
+
+예전 자료의 `react-router-dom` 패키지는 [React Router 8](https://reactrouter.com/upgrading/v7)에서 제거되었다. 새 프로젝트는 `react-router`를 설치한다.
 
 클라이언트 라우터가 처리하는 링크는 전체 문서를 새로 요청하지 않는다. 데이터 API나 코드 청크의 네트워크 요청은 발생할 수 있다. `pushState()` 자체는 `popstate`를 발생시키지 않으므로 이동 직후 렌더링은 라우터가 별도로 수행한다.
 

@@ -173,13 +173,17 @@ async def predict(text: str) -> dict:
 FastAPI의 `Depends`는 DB 세션, 인증 토큰, 설정값 등을 핸들러에 주입하는 깔끔한 방법이다.
 
 ```python
+import hmac
+import os
 from fastapi import FastAPI, Depends, HTTPException, Header
 from typing import Annotated
 
 app = FastAPI()
+API_KEY = os.environ["SERVICE_API_KEY"]  # 코드에 키를 적지 않는다
 
 async def verify_api_key(x_api_key: Annotated[str, Header()]) -> str:
-    if x_api_key != "secret-key":
+    # 비교 시간으로 키를 추측하지 못하도록 일정 시간 비교를 사용
+    if not hmac.compare_digest(x_api_key.encode(), API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Invalid API key")
     return x_api_key
 
@@ -188,7 +192,7 @@ async def protected_route(api_key: Annotated[str, Depends(verify_api_key)]):
     return {"message": "접근 허용됨"}
 ```
 
-의존성은 중첩될 수 있고, 테스트 시 쉽게 교체할 수 있다.
+의존성은 중첩될 수 있고, 테스트 시 쉽게 교체할 수 있다(09-07에서 실습). 여러 고객에게 키를 발급하는 방식은 07-05에서 다룬다.
 
 ## 빠른 시작
 

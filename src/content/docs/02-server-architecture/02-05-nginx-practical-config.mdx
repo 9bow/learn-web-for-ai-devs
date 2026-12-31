@@ -177,7 +177,7 @@ upstream fastapi_backend {
 }
 ```
 
-`keepalive 16`은 nginx 워커마다 보관하는 유휴 업스트림 연결 캐시의 상한입니다. 활성 연결 전체를 16개로 제한하지는 않습니다. 요청마다 TCP 연결을 새로 맺는 비용을 없앱니다. `proxy_http_version 1.1`과 `proxy_set_header Connection ""`이 함께 있어야 keepalive가 동작합니다.
+`keepalive 16`은 nginx 워커마다 보관하는 유휴 업스트림 연결 캐시의 상한입니다. 활성 연결 전체를 16개로 제한하지는 않습니다. 요청마다 TCP 연결을 새로 맺는 비용을 없앱니다. nginx 1.29.6 이하에서는 `proxy_http_version 1.1`과 `proxy_set_header Connection ""`을 함께 써야 keepalive가 동작합니다. [nginx 1.29.7](https://nginx.org/en/CHANGES)부터(안정 버전은 1.30.0부터)는 업스트림 keepalive와 HTTP/1.1이 기본값이고 `Connection` 헤더도 기본으로 보내지 않습니다. 설치 버전이 섞인 환경에서는 예제처럼 명시하는 편이 안전합니다.
 
 ### gzip 설정
 

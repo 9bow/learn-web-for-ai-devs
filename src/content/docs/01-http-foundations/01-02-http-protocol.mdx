@@ -109,6 +109,9 @@ HTTP 메서드는 CRUD 설계에 활용할 수 있지만 데이터베이스 명�
 | `PUT` | 전체 교체 | Update | 있음 | O |
 | `PATCH` | 부분 수정 | Update | 있음 | 조건부 |
 | `DELETE` | 삭제 | Delete | 일반적 의미가 정의되지 않음 | O |
+| `QUERY` | 본문을 담는 안전한 조회 | Read | 있음 | O |
+
+`QUERY`는 2026년 6월 [RFC 10008](https://www.rfc-editor.org/rfc/rfc10008.html)로 표준화된 새 메서드입니다. 긴 검색 조건을 본문에 담으면서도 조회라는 의미를 유지합니다. 서버 프레임워크·프록시·CDN이 지원하는지 확인하기 전에는 기존처럼 POST를 사용합니다.
 
 **멱등성(Idempotency)** 이란 동일한 요청을 반복해도 서버에 의도한 효과가 한 번 실행한 것과 같은 성질입니다. 응답 본문이나 상태 코드까지 같다는 뜻은 아닙니다. GET은 몇 번 조회해도 데이터가 변하지 않으므로 멱등합니다. POST는 호출할 때마다 새 레코드가 생성될 수 있어 멱등하지 않습니다.
 
@@ -164,7 +167,7 @@ async def update_config(model_id: str, config: ConfigUpdate):
 
 | 코드 | 의미 | ML 서빙 예시 |
 |------|------|-------------|
-| `400 Bad Request` | 잘못된 요청 형식 | JSON 파싱 실패, 필드 누락 |
+| `400 Bad Request` | 잘못된 요청 형식 | API가 정한 형식 오류. FastAPI는 JSON 파싱 실패와 필드 누락에 기본으로 `422`를 반환 |
 | `401 Unauthorized` | 인증 필요 | API 키 없음 |
 | `403 Forbidden` | 서버가 요청 처리를 거부함 | 다른 사용자의 모델 접근 시도 |
 | `404 Not Found` | 리소스 없음 | 존재하지 않는 model_id |

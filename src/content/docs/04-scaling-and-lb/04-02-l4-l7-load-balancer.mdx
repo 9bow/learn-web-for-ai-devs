@@ -181,11 +181,14 @@ server {
 
 ```nginx
 upstream backends {
-    ip_hash;  # 또는 쿠키 기반 (nginx plus 기능)
     server backend1:8000;
     server backend2:8000;
+    # nginx 1.29.6 이상(안정 버전 1.30.0 이상). 이전 오픈소스 버전에서는 ip_hash를 사용
+    sticky cookie srv_id expires=1h httponly secure samesite=lax path=/;
 }
 ```
+
+쿠키 기반 `sticky`는 과거 상용 NGINX Plus 기능이었지만 [nginx 1.29.6](https://nginx.org/en/CHANGES)부터 오픈소스 버전에도 포함되었다. `ip_hash`는 클라이언트 주소로 서버를 고르므로 NAT 뒤 사용자가 몰릴 수 있다.
 
 ML 추론 서비스에서 Sticky Session이 필요한 경우: 모델의 KV 캐시나 대화 이력을 특정 워커 메모리에 저장하는 경우. 그러나 대화 이력은 외부 저장소로 분리할 수 있다. GPU의 KV 캐시는 지연·메모리 비용 때문에 그대로 Redis에 옮긴다고 해결되지 않으며, 추론 엔진의 prefix cache와 라우팅 정책을 함께 설계한다.
 

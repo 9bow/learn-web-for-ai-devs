@@ -194,6 +194,10 @@ source.addEventListener("error", () => {
 
 `EventSource`는 GET 요청만 지원한다. POST 바디로 프롬프트를 보내야 하는 경우에는 `fetch` API로 응답 body를 읽는 방식을 사용한다. 위 `/stream-get`은 ID를 보내지 않으므로 중간에 끊겼다가 재연결하면 처음부터 같은 내용이 다시 올 수 있다. 네트워크 청크가 SSE 이벤트 경계와 일치하지 않으므로 청크마다 단순 줄 분할하지 말고, 남은 버퍼를 보존하는 파서를 사용해야 한다.
 
+### 여러 탭과 연결 수
+
+HTTP/1.1에서는 브라우저가 도메인당 동시에 여는 연결이 보통 6개로 제한된다. 탭마다 SSE 연결을 유지하면 일곱 번째 탭의 요청이 대기할 수 있다. HTTP/2에서는 한 연결 안의 스트림으로 처리하며 동시 스트림 수는 서버와 협상한다(기본 100개). 브라우저와 맞닿는 nginx·CDN 구간에 HTTP/2를 켜고, 응답이 끝난 스트림은 닫는다. 근거는 [MDN의 SSE 문서](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)에서 확인할 수 있다.
+
 ## nginx 설정
 
 ```nginx

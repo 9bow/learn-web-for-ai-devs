@@ -12,14 +12,14 @@ prerequisites:
 estimated_minutes: 28
 references:
   - title: "OpenAI API — Streaming"
-    url: "https://platform.openai.com/docs/api-reference/streaming"
-    accessed: "2026-10-05"
+    url: "https://developers.openai.com/api/docs/guides/streaming-responses"
+    accessed: "2026-12-31"
   - title: "OpenAI API — Migrate to the Responses API"
     url: "https://developers.openai.com/api/docs/guides/migrate-to-responses"
     accessed: "2026-10-05"
   - title: "Anthropic API — Streaming Messages"
-    url: "https://docs.anthropic.com/en/api/messages-streaming"
-    accessed: "2026-10-05"
+    url: "https://platform.claude.com/docs/en/build-with-claude/streaming"
+    accessed: "2026-12-31"
   - title: "HuggingFace — Text Generation with Streaming"
     url: "https://huggingface.co/docs/transformers/generation_strategies#streaming"
     accessed: "2026-10-05"
@@ -28,9 +28,6 @@ references:
     accessed: "2026-10-05"
   - title: "Transformers AsyncTextIteratorStreamer"
     url: "https://huggingface.co/docs/transformers/internal/generation_utils#transformers.AsyncTextIteratorStreamer"
-    accessed: "2026-10-23"
-  - title: "OpenAI Streaming Responses"
-    url: "https://developers.openai.com/api/docs/guides/streaming-responses"
     accessed: "2026-10-23"
 ---
 
@@ -48,7 +45,7 @@ OpenAI의 신규 구현은 Responses API를 우선 고려하는 것이 좋다. R
 POST /v1/chat/completions HTTP/1.1
 Content-Type: application/json
 
-{"model": "gpt-4o", "stream": true, "messages": [...]}
+{"model": "gpt-6.2-sol", "stream": true, "messages": [...]}
 ```
 
 응답 스트림:
@@ -97,9 +94,17 @@ data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text
 event: content_block_delta
 data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"녕"}}
 
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":2}}
+
 event: message_stop
 data: {"type":"message_stop"}
 ```
+
+`message_delta`에는 종료 이유인 `stop_reason`과 누적 출력 토큰 수가 담긴다. 출력 한도에서 잘리면 `max_tokens`가 오므로 `message_stop`만 보고 답이 완성됐다고 판단하지 않는다. 스트림 중간에는 `ping` 이벤트가 올 수 있고, 과부하 같은 오류는 HTTP 200 이후에도 `event: error`로 도착한다. 알 수 없는 이벤트는 무시하도록 작성한다.
 
 위 Chat Completions 예제와 달리 `event:` 필드로 이벤트 유형을 구분하고, 각 단계(메시지 시작, 블록 시작, 델타, 블록 종료, 메시지 종료)를 명확하게 분리한다.
 
@@ -109,6 +114,7 @@ data: {"type":"message_stop"}
 |---|---|---|
 | 이벤트 구분 | `data:` 안의 JSON 구조 | `event:`와 `data:` 조합 |
 | 텍스트 조각 | `choices[0].delta.content` | `content_block_delta`의 `text_delta` |
+| 종료 이유 | `choices[0].finish_reason` | `message_delta`의 `stop_reason` |
 | 종료 신호 | `data: [DONE]` | `message_stop` 이벤트 |
 
 ## FastAPI + HuggingFace 스트리밍 구현

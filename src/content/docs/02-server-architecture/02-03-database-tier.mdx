@@ -101,7 +101,7 @@ from sqlalchemy.orm import sessionmaker
 import os
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-# 예: postgresql://user:password@db-host:5432/mydb
+# 예: postgresql+psycopg://user:password@db-host:5432/mydb  (pip install "psycopg[binary]")
 
 engine = create_engine(
     DATABASE_URL,
@@ -143,10 +143,9 @@ PostgreSQL은 일반적으로 클라이언트 연결마다 서버 프로세스�
 동기 SQLAlchemy를 사용하는 `def` 핸들러는 FastAPI의 스레드풀에서 실행할 수 있습니다. `async def` 안에서 동기 DB I/O를 직접 실행하면 이벤트 루프를 막습니다. 비동기 경로에서는 비동기 드라이버와 `AsyncSession`을 사용합니다.
 
 ```python
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-# asyncpg 드라이버 사용
+# pip install "sqlalchemy[asyncio]" asyncpg  (SQLAlchemy 2.1부터 greenlet은 asyncio extra로 설치)
 DATABASE_URL = "postgresql+asyncpg://user:password@db-host/mydb"
 
 async_engine = create_async_engine(
@@ -155,11 +154,7 @@ async_engine = create_async_engine(
     max_overflow=20,
 )
 
-AsyncSessionLocal = sessionmaker(
-    async_engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-)
+AsyncSessionLocal = async_sessionmaker(async_engine, expire_on_commit=False)
 
 async def get_async_db():
     async with AsyncSessionLocal() as session:

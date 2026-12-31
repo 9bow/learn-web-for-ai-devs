@@ -15,9 +15,12 @@ references:
   - title: "MDN Web Docs: Transport Layer Security (TLS)"
     url: "https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security"
     accessed: "2026-10-05"
-  - title: "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3"
-    url: "https://datatracker.ietf.org/doc/html/rfc8446"
-    accessed: "2026-10-05"
+  - title: "RFC 9846: The Transport Layer Security (TLS) Protocol Version 1.3"
+    url: "https://www.rfc-editor.org/rfc/rfc9846.html"
+    accessed: "2026-12-31"
+  - title: "Let's Encrypt: Decreasing Certificate Lifetimes to 45 Days"
+    url: "https://letsencrypt.org/2025/12/02/from-90-to-45"
+    accessed: "2026-12-31"
   - title: "RFC 9113: HTTP/2"
     url: "https://datatracker.ietf.org/doc/html/rfc9113"
     accessed: "2026-10-05"
@@ -64,7 +67,7 @@ HTTP의 메서드·상태 코드 의미는 유지하면서 전송을 보호합�
     │  ══ 암호화된 HTTP 통신 시작 ══      │
 ```
 
-일반적인 TLS 1.3 전체 핸드셰이크는 1-RTT입니다. 서버가 먼저 Finished를 보내고 클라이언트가 이를 검증한 뒤 Finished를 보냅니다. 인증서의 서명 키와 임시 키 합의용 key_share는 역할이 다릅니다. 재개 연결의 0-RTT 데이터에는 재전송 공격 위험이 있어 상태 변경 요청에 무조건 사용하지 않습니다.
+일반적인 TLS 1.3 전체 핸드셰이크는 1-RTT입니다. 서버가 먼저 Finished를 보내고 클라이언트가 이를 검증한 뒤 Finished를 보냅니다. 인증서의 서명 키와 임시 키 합의용 key_share는 역할이 다릅니다. TLS 1.3 명세는 2026년 7월 RFC 9846으로 개정되어 RFC 8446을 대체했지만 프로토콜 버전은 그대로 1.3입니다. 재개 연결의 0-RTT 데이터에는 재전송 공격 위험이 있어 상태 변경 요청에 무조건 사용하지 않습니다.
 
 ## 인증서: "이 서버가 진짜인가" 증명
 
@@ -93,6 +96,8 @@ sudo certbot renew --dry-run
 ```
 
 Let's Encrypt는 무료 인증서를 제공하는 비영리 CA입니다. 실제 자동 갱신 방식은 운영체제 패키지와 배포 환경에 따라 달라지므로, 설치한 Certbot의 timer 또는 배포 플랫폼 문서로 확인합니다. 인증서 발급 체인 이름을 설정 예시에 고정하면 시간이 지나며 틀릴 수 있으므로 넣지 않습니다.
+
+인증서 유효기간은 계속 짧아집니다. Let's Encrypt는 90일이던 기본 프로필을 2027년 2월 10일부터 64일, 2028년 2월 16일부터 45일로 줄일 예정입니다. "60일마다 갱신" 같은 고정 주기는 곧 만료 사고로 이어집니다. 유효기간의 3분의 2 시점에 갱신하거나 ACME 갱신 정보(ARI)를 지원하는 클라이언트를 쓰고, 만료일을 모니터링합니다.
 
 ## HTTP/1.1의 한계: HOL 블로킹
 

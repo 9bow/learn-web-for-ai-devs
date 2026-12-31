@@ -204,7 +204,8 @@ app.add_middleware(
 
 ```bash
 # 이건 성공: CORS 없음
-curl -X POST http://localhost:8000/predict -d '{"text": "test"}'
+curl -X POST http://localhost:8000/predict \
+  -H 'Content-Type: application/json' -d '{"text": "test"}'
 
 # 브라우저 JS에서는 CORS 오류 발생 가능
 fetch('http://localhost:8000/predict', { ... })

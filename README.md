@@ -80,3 +80,7 @@ node scripts/validate-stream-client.cjs
 근거와 검증 범위는 [전체 검토 기록](docs/content-audit-2026-10-05.md)에 있습니다. 섹션 09의 실습은 외부 모델 API 없이 동작하는 단일 사용자 로컬 앱입니다.
 
 2026년 12월 31일에 HTML·CSS와 접근성(05-06), LLM API 연동(07-06), 테스트와 CI(09-07) 챕터를 추가해 50개 챕터가 되었습니다. OWASP Top 10:2025, OWASP LLM Top 10 2026, SQLAlchemy 2.1, TypeScript 7, Next.js Server Functions 등 바뀐 내용을 공식 문서와 대조해 반영했습니다.
+
+## 라이선스
+
+이 저장소의 문서와 코드는 [MIT 라이선스](LICENSE)를 따릅니다. 인용하거나 링크한 외부 자료의 권리는 각 저작권자에게 있습니다.

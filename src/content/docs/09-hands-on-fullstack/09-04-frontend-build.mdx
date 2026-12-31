@@ -14,9 +14,12 @@ references:
   - title: "React useEffect"
     url: "https://react.dev/reference/react/useEffect"
     accessed: "2026-10-05"
-  - title: "TypeScript Fetch API"
-    url: "https://www.typescriptlang.org/docs/handbook/2/types-from-types.html"
-    accessed: "2026-10-05"
+  - title: "MDN: Using the Fetch API"
+    url: "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch"
+    accessed: "2026-12-31"
+  - title: "W3C WAI: Labeling Controls"
+    url: "https://www.w3.org/WAI/tutorials/forms/labels/"
+    accessed: "2026-12-31"
 ---
 
 프론트엔드는 `main.tsx`를 포함해 여섯 파일로 구성된다. `api.ts`가 서버와 대화하고, 컴포넌트들은 그 결과를 화면에 표시한다.
@@ -76,13 +79,13 @@ export const api = {
 }
 ```
 
-Vite의 최신 TypeScript 템플릿은 `verbatimModuleSyntax`를 사용하므로 `Todo`·`FormEvent` 같은 타입은 `type` import로 구분한다. fetch의 `as Promise<T>`는 응답의 실제 구조를 검증하지 않으며 여기서는 교재의 FastAPI 응답 계약을 신뢰한다. 모든 API 호출은 이 객체를 통한다. 컴포넌트는 `fetch` 를 직접 호출하지 않는다.
+Vite의 최신 TypeScript 템플릿은 `verbatimModuleSyntax`를 사용하므로 `Todo`·`SubmitEvent` 같은 타입은 `type` import로 구분한다. fetch의 `as Promise<T>`는 응답의 실제 구조를 검증하지 않으며 여기서는 교재의 FastAPI 응답 계약을 신뢰한다. 모든 API 호출은 이 객체를 통한다. 컴포넌트는 `fetch` 를 직접 호출하지 않는다.
 
 ## TodoForm.tsx — 새 항목 입력
 
 ```tsx
 // frontend/src/components/TodoForm.tsx
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { api, type Todo } from "../api"
 
 interface Props {
@@ -95,7 +98,7 @@ export function TodoForm({ onCreated }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: SubmitEvent) {
     e.preventDefault()
     if (!title.trim()) return
     setLoading(true)
@@ -115,24 +118,29 @@ export function TodoForm({ onCreated }: Props) {
   return (
     <form onSubmit={handleSubmit} style={{ marginTop: "1rem" }}>
       <div>
+        <label htmlFor="todo-title">할 일 제목</label>
         <input
+          id="todo-title"
           type="text"
-          placeholder="할 일 제목"
+          required
+          maxLength={200}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           style={{ width: "100%", marginBottom: "0.5rem", padding: "0.4rem" }}
         />
       </div>
       <div>
+        <label htmlFor="todo-memo">메모 (선택)</label>
         <textarea
-          placeholder="메모 (선택)"
+          id="todo-memo"
+          maxLength={2000}
           value={memo}
           onChange={(e) => setMemo(e.target.value)}
           rows={3}
           style={{ width: "100%", marginBottom: "0.5rem", padding: "0.4rem" }}
         />
       </div>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
       <button type="submit" disabled={loading}>
         {loading ? "추가 중..." : "추가"}
       </button>
@@ -140,6 +148,8 @@ export function TodoForm({ onCreated }: Props) {
   )
 }
 ```
+
+`placeholder`는 입력을 시작하면 사라지므로 이름표를 대신하지 못한다. `label`의 `htmlFor`와 입력의 `id`를 연결하면 화면 낭독기가 이름을 읽고, 이름표를 눌러도 입력창이 선택된다. `role="alert"`는 새로 나타난 오류를 바로 읽도록 한다. `required`와 `maxLength`는 사용자를 돕는 검사일 뿐이므로 서버의 Pydantic 검증은 그대로 유지한다.
 
 ## TodoItem.tsx — 개별 항목
 
@@ -216,10 +226,18 @@ export function TodoItem({ todo, onToggled, onDeleted }: Props) {
       )}
 
       <div style={{ marginLeft: "1.5rem", display: "flex", gap: "0.5rem" }}>
-        <button onClick={handleSummarize} disabled={summarizing || !todo.memo}>
+        <button
+          onClick={handleSummarize}
+          disabled={summarizing || !todo.memo}
+          aria-label={`${todo.title} 요약`}
+        >
           {summarizing ? "요약 중..." : "요약"}
         </button>
-        <button onClick={handleDelete} style={{ color: "red" }}>
+        <button
+          onClick={handleDelete}
+          aria-label={`${todo.title} 삭제`}
+          style={{ color: "#b00020" }}
+        >
           삭제
         </button>
       </div>
@@ -243,7 +261,7 @@ interface Props {
 
 export function TodoList({ todos, onToggled, onDeleted }: Props) {
   if (todos.length === 0) {
-    return <p style={{ color: "#999" }}>할 일이 없습니다. 추가해보세요!</p>
+    return <p style={{ color: "#595959" }}>할 일이 없습니다. 추가해보세요!</p>
   }
 
   return (
@@ -303,7 +321,7 @@ export default function App() {
       </h1>
 
       {loading && <p>불러오는 중...</p>}
-      {error && <p style={{ color: "red" }}>오류: {error}</p>}
+      {error && <p role="alert" style={{ color: "#b00020" }}>오류: {error}</p>}
 
       {!loading && (
         <>

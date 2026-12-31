@@ -77,9 +77,11 @@ engine = create_engine(
 )
 
 # PostgreSQL (프로덕션) — URL만 교체
-DATABASE_URL = "postgresql://user:password@localhost:5432/mydb"
+DATABASE_URL = "postgresql+psycopg://user:password@localhost:5432/mydb"
 engine = create_engine(DATABASE_URL)  # connect_args 불필요
 ```
+
+[SQLAlchemy 2.1](https://docs.sqlalchemy.org/en/21/changelog/migration_21.html#default-postgresql-driver-changed-to-psycopg-psycopg-3)부터 드라이버를 생략한 `postgresql://`은 psycopg2가 아니라 psycopg 3를 불러온다. 2.0에서 올리면 `ModuleNotFoundError`가 날 수 있으므로 위처럼 드라이버 이름을 적는다. 기존 psycopg2를 유지하려면 `postgresql+psycopg2://`를 쓴다.
 
 환경변수로 전환 지점을 제어한다.
 
@@ -123,11 +125,13 @@ SQLAlchemy ORM은 대부분 추상화하지만, 일부 차이가 있다.
 # PostgreSQL: WHERE name ILIKE '%bert%' (대소문자 무시)
 
 # SQLAlchemy에서 이식 가능하게 작성
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 # 방법 1: func.lower() 사용 (양쪽 DB 호환)
-results = db.query(Experiment).filter(
-    func.lower(Experiment.name).like(f"%{keyword.lower()}%")
+results = db.scalars(
+    select(Experiment).where(
+        func.lower(Experiment.name).contains(keyword.lower(), autoescape=True)
+    )
 ).all()
 ```
 
@@ -140,10 +144,10 @@ results = db.query(Experiment).filter(
 createdb myapp_db
 
 # 2. pip 드라이버 설치
-pip install psycopg2-binary
+pip install "psycopg[binary]"
 
 # 3. 환경변수 변경
-export DATABASE_URL="postgresql://user:password@localhost:5432/myapp_db"
+export DATABASE_URL="postgresql+psycopg://user:password@localhost:5432/myapp_db"
 
 # 4. Alembic으로 스키마 생성
 alembic upgrade head
@@ -154,27 +158,30 @@ alembic upgrade head
 ```python
 # migrate_data.py
 import sqlite3
-import psycopg2
-from psycopg2.extras import execute_values
+import psycopg
 
 sqlite_conn = sqlite3.connect("app.db")
-sqlite_conn.row_factory = sqlite3.Row
 
-pg_conn = psycopg2.connect("postgresql://user:password@localhost:5432/myapp_db")
+pg_conn = psycopg.connect("postgresql://user:password@localhost:5432/myapp_db")
+
+USER_COLUMNS = "id, email, hashed_password, created_at"
+EXPERIMENT_COLUMNS = "id, name, description, accuracy, model_path, owner_id, created_at"
 
 # 쓰기를 중지하고 백업한 원본을 사용한다. 비어 있는 대상 DB에 한 번만 실행한다.
 with pg_conn.cursor() as cur:
-    users = sqlite_conn.execute("SELECT id, email, hashed_password, created_at FROM users").fetchall()
-    if users:
-        execute_values(cur, "INSERT INTO users (id, email, hashed_password, created_at) VALUES %s",
-                       [tuple(row) for row in users])
-    rows = sqlite_conn.execute("SELECT * FROM experiments").fetchall()
-    if rows:
-        execute_values(
-            cur,
-            "INSERT INTO experiments (id, name, accuracy, owner_id, created_at) VALUES %s",
-            [(r["id"], r["name"], r["accuracy"], r["owner_id"], r["created_at"]) for r in rows],
-        )
+    # SQLite에는 시간대 없는 UTC 문자열이 있으므로 이 세션에서 UTC로 해석
+    cur.execute("SET TIME ZONE 'UTC'")
+
+    users = sqlite_conn.execute(f"SELECT {USER_COLUMNS} FROM users").fetchall()
+    cur.executemany(
+        f"INSERT INTO users ({USER_COLUMNS}) VALUES (%s, %s, %s, %s)",
+        [tuple(row) for row in users],
+    )
+    rows = sqlite_conn.execute(f"SELECT {EXPERIMENT_COLUMNS} FROM experiments").fetchall()
+    cur.executemany(
+        f"INSERT INTO experiments ({EXPERIMENT_COLUMNS}) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        [tuple(row) for row in rows],
+    )
 
     # 명시적 ID 복사 후 PostgreSQL의 다음 자동 ID를 원본 최댓값 이후로 이동
     cur.execute("SELECT setval(pg_get_serial_sequence('users', 'id'), "
@@ -186,7 +193,7 @@ pg_conn.close()
 sqlite_conn.close()
 ```
 
-이 예제는 작은 DB의 일회성 이관이다. 사용자 테이블을 먼저 복사해 외래키를 만족시키고, ID sequence를 조정한다. 행 수·관계·날짜·불리언 값·최초 신규 INSERT와 애플리케이션 테스트를 확인한 뒤 전환한다. 대규모 DB에서는 전체 fetchall 대신 배치 이관과 실패 시 rollback·복구 절차를 작성한다.
+이 예제는 작은 DB의 일회성 이관이다. 컬럼 목록은 08-02 모델 기준이다. 08-03의 `tags`처럼 컬럼을 추가했다면 목록에도 넣는다. 빠뜨린 컬럼은 오류 없이 사라질 수 있다. 사용자 테이블을 먼저 복사해 외래키를 만족시키고, ID sequence를 조정한다. 행 수·관계·날짜·불리언 값·최초 신규 INSERT와 애플리케이션 테스트를 확인한 뒤 전환한다. 대규모 DB에서는 전체 fetchall 대신 배치 이관과 실패 시 rollback·복구 절차를 작성한다.
 
 ## pgvector: PostgreSQL에서 벡터 검색
 
@@ -195,7 +202,7 @@ AI 엔지니어에게 PostgreSQL의 가장 큰 장점 중 하나가 pgvector다.
 ```bash
 # pgvector 설치 (PostgreSQL 확장)
 # Homebrew: brew install pgvector
-# 또는 Docker 이미지: pgvector/pgvector:pg16
+# 또는 Docker 이미지: pgvector/pgvector:pg18 (운영 중인 PostgreSQL 주 버전에 맞춘다)
 
 pip install pgvector sqlalchemy
 ```
@@ -204,20 +211,23 @@ pip install pgvector sqlalchemy
 # models.py — pgvector 사용
 # 서버에 확장을 설치한 뒤 권한이 있는 사용자가 대상 DB에서 CREATE EXTENSION IF NOT EXISTS vector; 를 실행한다.
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, Integer, String, Text
+from sqlalchemy import Text
+from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 
 
 class Document(Base):
     __tablename__ = "documents"
 
-    id = Column(Integer, primary_key=True)
-    content = Column(Text, nullable=False)
-    embedding = Column(Vector(1536))  # OpenAI text-embedding-3-small 차원
+    id: Mapped[int] = mapped_column(primary_key=True)
+    content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(1536))  # OpenAI text-embedding-3-small 차원
 ```
 
 ```python
-# 임베딩 저장
+from sqlalchemy import select
+
+# 임베딩 저장. commit은 호출한 서비스 함수가 수행한다
 def store_document(db: Session, content: str, embedding: list[float]) -> Document:
     doc = Document(content=content, embedding=embedding)
     db.add(doc)
@@ -227,22 +237,22 @@ def store_document(db: Session, content: str, embedding: list[float]) -> Documen
 
 # 유사도 검색 (코사인 유사도)
 def search_similar(db: Session, query_embedding: list[float], top_k: int = 5):
-    return (
-        db.query(Document)
+    return db.scalars(
+        select(Document)
         .order_by(Document.embedding.cosine_distance(query_embedding))
         .limit(top_k)
-        .all()
-    )
+    ).all()
 ```
 
 ```sql
 -- pgvector 인덱스 (대용량 데이터에서 ANN 검색)
-CREATE INDEX ON documents USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
--- 대안으로 HNSW 사용
+-- HNSW: 재현율·속도 균형이 좋다. 생성이 느리고 메모리를 더 쓴다. 빈 테이블에도 만들 수 있다
 CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);
+-- 대안 IVFFlat: 데이터로 목록을 학습하므로 데이터를 넣은 뒤 만든다
+-- CREATE INDEX ON documents USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
 ```
 
-두 인덱스는 같은 데이터로 검색 재현율(recall), 메모리 사용량, 쓰기 비용을 측정한 뒤 선택한다.
+`vector` 타입의 인덱스는 2,000차원까지 지원한다. 두 인덱스는 같은 데이터로 검색 재현율(recall), 메모리 사용량, 쓰기 비용을 측정한 뒤 선택한다.
 
 ## 핵심 정리
 

@@ -12,14 +12,11 @@ prerequisites:
 estimated_minutes: 25
 references:
   - title: "Vite 시작하기"
-    url: "https://vitejs.dev/guide/"
-    accessed: "2026-10-05"
+    url: "https://vite.dev/guide/"
+    accessed: "2026-12-31"
   - title: "FastAPI 설치"
     url: "https://fastapi.tiangolo.com/#installation"
     accessed: "2026-10-05"
-  - title: "Vite Getting Started"
-    url: "https://vite.dev/guide/"
-    accessed: "2026-10-23"
   - title: "Node.js Releases"
     url: "https://nodejs.org/en/about/previous-releases"
     accessed: "2026-10-23"
@@ -33,17 +30,19 @@ references:
 ## 필요한 도구 확인
 
 ```bash
-python --version   # 3.11 이상
-node --version     # 지원 중인 LTS. 예: Node 22.12 이상 또는 24 LTS
-pnpm --version     # 이 실습의 패키지 관리자: pnpm 10
+python --version   # 지원 중인 버전. 예: 3.14 (FastAPI 0.170은 3.11 이상 필요)
+node --version     # 지원 중인 LTS. 예: Node 24.15 이상 또는 26
+pnpm --version     # 이 실습의 패키지 관리자: pnpm 12
 git --version
 ```
 
 pnpm이 없으면 설치한다.
 
 ```bash
-npm install -g pnpm@10
+npm install -g pnpm@12
 ```
+
+새로 시작한다면 Node 26 LTS를 고른다. Node 22는 2027년 4월, Python 3.11은 2027년 10월에 지원이 끝난다. 09-07의 테스트에 쓰는 jsdom 31은 Node 22.22.2·24.15·26 이상에서 동작한다.
 
 ## 루트 디렉토리 생성
 
@@ -67,7 +66,7 @@ pip install fastapi uvicorn sqlalchemy pydantic
 pip freeze > requirements.txt
 ```
 
-2026년 12월 26일 PyPI에서 확인한 릴리스는 [FastAPI 0.168.5](https://pypi.org/project/fastapi/0.168.5/)와 [SQLAlchemy 2.1.10](https://pypi.org/project/SQLAlchemy/2.1.10/)이다. 설치한 환경에서는 `python -m pip show fastapi sqlalchemy`로 버전을 확인하고 `python -m pip check`로 의존성 충돌을 검사한다. `pip freeze`는 설치 결과를 기록하므로 새 환경에 다시 설치한 뒤 09-03의 생성, 조회, 수정, 삭제도 확인한다.
+2026년 12월 31일 PyPI에서 확인한 릴리스는 [FastAPI 0.170.8](https://pypi.org/project/fastapi/0.170.8/)과 [SQLAlchemy 2.1.10](https://pypi.org/project/SQLAlchemy/2.1.10/)이다. 설치한 환경에서는 `python -m pip show fastapi sqlalchemy`로 버전을 확인하고 `python -m pip check`로 의존성 충돌을 검사한다. `pip freeze`는 설치 결과를 기록하므로 새 환경에 다시 설치한 뒤 09-03의 생성, 조회, 수정, 삭제도 확인한다.
 
 ### 패키지 디렉토리 구조 초기화
 
@@ -113,8 +112,8 @@ pnpm install
 
 ```typescript
 // frontend/vite.config.ts
-import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
@@ -180,7 +179,8 @@ frontend/dist/
 
 ```bash
 cd ..   # ai-summary-todo 루트
-git add .gitignore .env.example backend/requirements.txt frontend/package.json frontend/vite.config.ts
+git add .gitignore .env.example backend frontend
+git status   # .env, .venv, node_modules, app.db가 없는지 확인
 git commit -m "chore: add FastAPI and React scaffolding"
 ```
 

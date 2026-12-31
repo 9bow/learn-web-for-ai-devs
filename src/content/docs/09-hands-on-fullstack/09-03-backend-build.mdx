@@ -142,7 +142,7 @@ def summarize(text: str, max_sentences: int = 2) -> str:
     return result
 ```
 
-이 함수는 나중에 OpenAI / Anthropic API 호출로 교체할 수 있다. 인터페이스(`text: str → str`)는 동일하게 유지된다.
+이 함수는 나중에 OpenAI / Anthropic API 호출로 교체할 수 있다. 인터페이스(`text: str → str`)는 동일하게 유지된다. 키 보관, 타임아웃, 잘린 응답 처리는 07-06의 방법을 따른다.
 
 ## routes.py — API 라우터
 

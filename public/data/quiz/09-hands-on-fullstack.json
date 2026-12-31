@@ -154,5 +154,29 @@
     ],
     "answer": 3,
     "explanation": "본문은 서버 응답 후 UI 상태를 반영합니다. 낙관적 업데이트를 구현하지 않았으므로 실패 롤백과 중복 요청 제어를 제공한다고 해석하지 않습니다."
+  },
+  {
+    "id": "q14",
+    "question": "vite.config.ts의 프록시 포트를 잘못 적었다. 본문의 테스트 중 이 고장을 잡는 것은?",
+    "options": [
+      "TestClient를 쓰는 pytest",
+      "fetch를 가짜로 바꾼 Vitest",
+      "브라우저와 두 서버를 함께 실행하는 Playwright",
+      "모두 잡는다"
+    ],
+    "answer": 2,
+    "explanation": "pytest는 앱을 직접 호출하고 Vitest는 fetch를 대체하므로 프록시를 거치지 않는다. 실제 연결을 거치는 E2E 테스트가 이 고장을 찾는다."
+  },
+  {
+    "id": "q15",
+    "question": "API 테스트에서 app.dependency_overrides[get_db]를 사용하는 목적은?",
+    "options": [
+      "라우트 코드를 고치지 않고 테스트용 DB 세션으로 바꾼다",
+      "운영 DB의 비밀번호를 암호화한다",
+      "Pydantic 검증을 끈다",
+      "테스트를 여러 CPU에서 병렬로 실행한다"
+    ],
+    "answer": 0,
+    "explanation": "dependency_overrides는 지정한 의존성만 대체한다. 라우팅과 검증은 그대로 실행되고, 테스트마다 새 DB를 사용해 개발 데이터를 건드리지 않는다."
   }
 ]

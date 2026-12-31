@@ -1,0 +1,389 @@
+---
+title: "테스트와 CI: 고장을 먼저 발견하기"
+description: pytest, Vitest와 Testing Library, Playwright로 Todo 앱을 세 층에서 검증하고 GitHub Actions에서 자동으로 실행한다.
+sidebar:
+  order: 7
+learning_objectives:
+  - "단위·통합·E2E 테스트가 각각 어떤 고장을 잡는지 설명할 수 있다"
+  - "FastAPI의 의존성을 교체해 개발 DB를 건드리지 않고 API를 테스트할 수 있다"
+  - "사용자가 보는 이름표와 버튼을 기준으로 React 컴포넌트를 테스트할 수 있다"
+  - "Playwright와 GitHub Actions로 전체 흐름을 자동 검증할 수 있다"
+prerequisites:
+  - "09-06-nginx-integration"
+estimated_minutes: 40
+references:
+  - title: "FastAPI: Testing Dependencies with Overrides"
+    url: "https://fastapi.tiangolo.com/advanced/testing-dependencies/"
+    accessed: "2026-12-31"
+  - title: "Vitest: Getting Started"
+    url: "https://vitest.dev/guide/"
+    accessed: "2026-12-31"
+  - title: "Testing Library: About Queries"
+    url: "https://testing-library.com/docs/queries/about/"
+    accessed: "2026-12-31"
+  - title: "Playwright: Web server"
+    url: "https://playwright.dev/docs/test-webserver"
+    accessed: "2026-12-31"
+  - title: "GitHub Actions: Workflow syntax"
+    url: "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    accessed: "2026-12-31"
+---
+
+import Quiz from '../../../components/learning/Quiz';
+
+지금까지는 curl과 브라우저로 직접 확인했다. 기능이 늘면 매번 전부 눌러 볼 수 없고, AI 도구가 코드를 고칠 때 기존 동작이 깨졌는지도 알기 어렵다. 이 챕터에서는 Todo 앱의 확인 절차를 코드로 옮긴다.
+
+## 어디를 테스트할까
+
+| 층 | 도구 | 잡아내는 고장 | 속도 |
+|---|---|---|---|
+| 백엔드 통합 | pytest + `TestClient` | 상태 코드, 검증, DB 저장 | 빠름 |
+| 프론트엔드 컴포넌트 | Vitest + Testing Library | 입력, 오류 표시, 콜백 | 빠름 |
+| E2E | Playwright | 브라우저·프록시·API·DB의 연결 | 느림 |
+
+빠른 테스트를 많이, E2E는 핵심 흐름만 둔다. 수를 채우는 것보다 **고장 나면 곤란한 동작**을 고르는 것이 먼저다.
+
+## 백엔드: 진짜 앱에 가짜 DB 연결하기
+
+```bash
+cd backend
+source .venv/bin/activate
+pip install pytest httpx2
+printf '%s\n' '-r requirements.txt' pytest httpx2 > requirements-dev.txt
+mkdir tests
+```
+
+`TestClient`는 서버를 띄우지 않고 앱을 직접 호출하며 내부에서 `httpx2`를 사용한다. 운영 이미지에는 필요 없으므로 `requirements-dev.txt`로 나눈다.
+
+```python
+# backend/tests/conftest.py
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.db import Base, get_db
+from app.main import app
+
+
+@pytest.fixture
+def client():
+    # 메모리 DB는 연결마다 따로 생기므로 StaticPool로 연결 하나를 공유한다
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    TestSession = sessionmaker(bind=engine)
+
+    def override_get_db():
+        with TestSession() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    # with 없이 만들면 lifespan이 실행되지 않아 개발용 app.db를 만들지 않는다
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+    engine.dispose()
+```
+
+```python
+# backend/tests/test_todos.py
+import pytest
+
+
+def create(client, title="테스트 작성", memo="첫 문장. 둘째 문장. 셋째 문장."):
+    response = client.post("/api/todos", json={"title": title, "memo": memo})
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_created_todo_is_listed(client):
+    todo = create(client)
+    assert client.get("/api/todos").json() == [todo]
+
+
+def test_each_test_starts_with_empty_db(client):
+    assert client.get("/api/todos").json() == []
+
+
+@pytest.mark.parametrize("title", ["", "가" * 201])
+def test_invalid_title_is_rejected(client, title):
+    response = client.post("/api/todos", json={"title": title})
+    assert response.status_code == 422
+    assert client.get("/api/todos").json() == []
+
+
+def test_summary_uses_first_two_sentences(client):
+    todo = create(client)
+    response = client.post(f"/api/todos/{todo['id']}/summary")
+    assert response.json() == {"summary": "첫 문장. 둘째 문장."}
+
+
+def test_deleted_todo_returns_404(client):
+    url = f"/api/todos/{create(client)['id']}"
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404
+```
+
+```bash
+python -m pytest -q
+# 6 passed
+```
+
+`python -m pytest`는 현재 폴더를 import 경로에 넣으므로 `app` 패키지를 찾을 수 있다. 요약을 LLM으로 바꾼 뒤에도 같은 방법을 쓴다. 클라이언트를 돌려주는 의존성을 가짜로 교체하면 API 키와 비용 없이 실패 상황까지 재현할 수 있다. 모델 답변의 품질은 문장 일치로 검사하기 어려우므로 별도의 평가 데이터로 다룬다.
+
+## 프론트엔드: 사용자가 보는 것으로 찾기
+
+```bash
+cd ../frontend
+pnpm add -D vitest jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom
+```
+
+`defineConfig`를 `vitest/config`에서 가져오면 09-02의 Vite 설정에 테스트 설정을 함께 둘 수 있다.
+
+```typescript
+// frontend/vite.config.ts
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: './src/test-setup.ts',
+  },
+})
+```
+
+```typescript
+// frontend/src/test-setup.ts
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+```
+
+```tsx
+// frontend/src/components/TodoForm.test.tsx
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { TodoForm } from './TodoForm'
+
+const saved = { id: 1, title: '우유 사기', memo: '', done: false, created_at: '2026-12-31' }
+
+test('제목을 저장하고 입력창을 비운다', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(Response.json(saved, { status: 201 }))
+  vi.stubGlobal('fetch', fetchMock)
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(<TodoForm onCreated={onCreated} />)
+
+  const title = screen.getByLabelText('할 일 제목')
+  await user.type(title, '  우유 사기  ')
+  await user.click(screen.getByRole('button', { name: '추가' }))
+
+  expect(onCreated).toHaveBeenCalledWith(saved)
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ title: '우유 사기', memo: '' })
+  expect(title).toHaveValue('')
+})
+
+test('저장에 실패하면 알리고 입력을 유지한다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('down', { status: 503 })))
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(<TodoForm onCreated={onCreated} />)
+
+  await user.type(screen.getByLabelText('할 일 제목'), '우유 사기')
+  await user.click(screen.getByRole('button', { name: '추가' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('503')
+  expect(screen.getByLabelText('할 일 제목')).toHaveValue('우유 사기')
+  expect(onCreated).not.toHaveBeenCalled()
+})
+```
+
+```bash
+pnpm vitest run
+```
+
+클래스 이름이나 `data-testid` 대신 **이름표와 역할**로 요소를 찾는다. 09-04에서 `label`을 지우면 이 테스트가 실패하므로 접근성 문제도 함께 드러난다. 상태 변수의 값이 아니라 화면에 보이는 결과를 검사하면 내부 구현을 바꿔도 테스트를 고칠 일이 적다.
+
+여기서 가짜로 바꾼 것은 `fetch` 하나다. 서버 응답 형식이 바뀌어도 이 테스트는 계속 통과한다. 그 연결은 다음 E2E 테스트가 확인한다.
+
+## E2E: 실제 브라우저로 한 번에
+
+```bash
+pnpm add -D @playwright/test
+pnpm exec playwright install chromium
+mkdir e2e
+```
+
+```typescript
+// frontend/playwright.config.ts
+import { defineConfig, devices } from '@playwright/test'
+
+export default defineConfig({
+  testDir: './e2e',
+  retries: process.env.CI ? 1 : 0,
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'on-first-retry',  // 재시도할 때 화면과 네트워크 기록을 남긴다
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'python -m uvicorn app.main:app --port 8000',
+      cwd: '../backend',
+      env: { DATABASE_URL: 'sqlite:///./e2e.db' },  // 개발용 app.db와 분리
+      url: 'http://localhost:8000/api/health',
+      reuseExistingServer: false,
+    },
+    {
+      command: 'pnpm dev --port 5173 --strictPort',
+      url: 'http://localhost:5173',
+      reuseExistingServer: false,
+    },
+  ],
+})
+```
+
+```typescript
+// frontend/e2e/todo.spec.ts
+import { expect, test } from '@playwright/test'
+
+test('할 일을 추가하고 요약한 뒤 삭제한다', async ({ page }) => {
+  const title = `E2E ${Date.now()}`  // 이전 실행의 데이터와 겹치지 않게
+  page.on('dialog', (dialog) => dialog.accept())
+
+  await page.goto('/')
+  await page.getByLabel('할 일 제목').fill(title)
+  await page.getByLabel('메모 (선택)').fill('첫 문장. 둘째 문장. 셋째 문장.')
+  await page.getByRole('button', { name: '추가', exact: true }).click()
+
+  await page.getByRole('checkbox', { name: title }).click()
+  await expect(page.getByRole('checkbox', { name: title })).toBeChecked()
+
+  await page.getByRole('button', { name: `${title} 요약` }).click()
+  await expect(page.getByText('요약: 첫 문장. 둘째 문장.')).toBeVisible()
+
+  await page.reload()  // 화면 상태가 아니라 DB에 저장됐는지 확인
+  await expect(page.getByRole('checkbox', { name: title })).toBeChecked()
+
+  await page.getByRole('button', { name: `${title} 삭제` }).click()
+  await expect(page.getByText(title)).toHaveCount(0)
+})
+```
+
+백엔드 가상환경을 활성화한 셸에서 실행한다. 개발 서버가 떠 있으면 먼저 종료한다. `reuseExistingServer: false`는 개발 DB에 연결된 서버를 실수로 사용하는 일을 막는다.
+
+```bash
+source ../backend/.venv/bin/activate
+pnpm exec playwright test
+```
+
+체크박스에는 `check()` 대신 `click()`을 썼다. 이 앱은 서버 응답을 받은 뒤 상태를 바꾸므로 클릭 직후에는 아직 체크되지 않는다. `expect(...).toBeChecked()`가 조건을 만족할 때까지 기다린다. `sleep`으로 시간을 고정하면 느린 환경에서 실패하고 빠른 환경에서는 시간을 낭비한다.
+
+테스트가 만드는 파일은 `.gitignore`에 추가한다.
+
+```text
+backend/e2e.db*
+backend/.pytest_cache/
+frontend/test-results/
+frontend/playwright-report/
+```
+
+## GitHub Actions에서 자동 실행
+
+```yaml
+# .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+        working-directory: backend
+      - run: python -m pytest -q
+        working-directory: backend
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm vitest run
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: pnpm exec playwright test
+        working-directory: frontend
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-results
+          path: frontend/test-results/
+```
+
+`permissions`로 워크플로 토큰을 읽기 전용으로 제한한다. 외부 기여자의 Pull Request에서 실행되는 작업에는 배포 키나 LLM API 키를 넣지 않는다. 저장소 설정에서 이 작업의 통과를 병합 조건으로 지정해야 실패한 변경이 `main`에 들어가지 않는다.
+
+## 테스트가 정말 고장을 잡는지 확인하기
+
+통과한 테스트가 의미 있는지는 **일부러 고장 내 보면** 안다.
+
+1. `routes.py`의 `limit(100)`을 `limit(0)`으로 바꾼다. 어떤 테스트가 실패하는가?
+2. `TodoForm.tsx`의 `setError(...)`를 지운다. 실패 테스트가 잡는가?
+3. `vite.config.ts`의 프록시 포트를 8001로 바꾼다. 단위 테스트는 통과하지만 E2E는 실패하는지 확인한다.
+
+Claude Code에 수정을 맡길 때도 "실패하는 테스트를 먼저 작성하고, 테스트를 지우거나 약하게 고치지 말고 통과시켜 줘"라고 요청한다. 결과를 받으면 테스트 파일의 변경 내용부터 읽는다.
+
+## 핵심 정리
+
+- **층마다 잡는 고장이 다르다** — API 규칙은 pytest, 화면 반응은 Vitest, 연결은 Playwright가 확인한다
+- **`dependency_overrides`로 경계를 교체한다** — 테스트마다 새 DB를 써서 순서와 개발 데이터에 영향받지 않는다
+- **이름표와 역할로 요소를 찾는다** — 구현 변경에 강하고 접근성 누락도 드러난다
+- **시간이 아니라 조건을 기다린다** — 고정된 `sleep` 대신 자동으로 재시도하는 `expect`를 쓴다
+- **CI를 병합 조건으로 만든다** — 읽기 전용 권한과 잠금 파일로 같은 검사를 반복한다
+
+<Quiz client:visible section="09-hands-on-fullstack" />

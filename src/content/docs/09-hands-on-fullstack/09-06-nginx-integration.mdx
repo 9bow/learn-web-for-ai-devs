@@ -15,8 +15,8 @@ references:
     url: "https://nginx.org/en/docs/"
     accessed: "2026-10-05"
   - title: "Vite 빌드 가이드"
-    url: "https://vitejs.dev/guide/build.html"
-    accessed: "2026-10-05"
+    url: "https://vite.dev/guide/build.html"
+    accessed: "2026-12-31"
   - title: "Docker Compose 공식 문서"
     url: "https://docs.docker.com/compose/"
     accessed: "2026-10-05"
@@ -27,8 +27,6 @@ references:
     url: "https://docs.docker.com/build/concepts/context/"
     accessed: "2026-10-23"
 ---
-
-import Quiz from '../../../components/learning/Quiz';
 
 개발 중에는 Vite dev server(5173)가 `/api`를 FastAPI(8000)로 프록시해 같은 출처로 호출했다. 브라우저가 8000 포트에 직접 접근할 때만 개발용 CORS를 허용한다. 프로덕션에서는 이 두 서버를 **nginx 하나** 뒤에 두어 동일 origin으로 만든다. CORS가 사라지고, 보안이 단순해지며, 클라이언트는 하나의 URL만 알면 된다.
 
@@ -181,27 +179,51 @@ volumes:
 
 ```dockerfile
 # frontend/Dockerfile — 멀티스테이지 빌드
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
-RUN npm install -g pnpm@10.28.2 && pnpm install --frozen-lockfile
+RUN npm install -g pnpm@12 && pnpm install --frozen-lockfile
 COPY frontend/ .
 RUN pnpm build
 
-FROM nginx:alpine
+FROM nginx:stable-alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 ```
 
 ```dockerfile
 # backend/Dockerfile
-FROM python:3.11-slim
+FROM python:3.14-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN mkdir -p /app/data
+# 앱이 뚫려도 컨테이너의 root 권한을 얻지 못하도록 일반 사용자로 실행
+RUN useradd --create-home app && mkdir -p /app/data && chown app:app /app/data
+USER app
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+`COPY . .`는 로컬의 `.venv`, `app.db`, `.env`까지 이미지에 넣을 수 있다. `COPY frontend/ .`도 로컬 `node_modules`로 컨테이너의 설치 결과를 덮어쓴다. 빌드 컨텍스트마다 `.dockerignore`를 둔다. frontend의 컨텍스트는 저장소 루트이고 backend의 컨텍스트는 `backend/`이므로 두 파일이 필요하다.
+
+```text
+# .dockerignore (저장소 루트)
+.git
+.env
+backend
+**/node_modules
+**/dist
+```
+
+```text
+# backend/.dockerignore
+.venv
+.env
+**/__pycache__
+.pytest_cache
+*.db
+*.db-wal
+*.db-shm
 ```
 
 ### 실행
@@ -224,6 +246,7 @@ docker compose up --build
 | FastAPI 라우터에 `/api` 프리픽스 | ☐ |
 | CORS 미들웨어 프로덕션 비활성화 | ☐ |
 | `proxy_read_timeout` ML 추론 시간 고려 | ☐ |
+| `.dockerignore`로 `.env`·DB·`node_modules` 제외, 일반 사용자로 실행 | ☐ |
 | SQLite 볼륨 마운트로 데이터 영속성 확보 | ☐ |
 | 정적 에셋 캐시 헤더 설정 | ☐ |
 
@@ -234,4 +257,4 @@ docker compose up --build
 - **`location /api/`** 블록의 `proxy_pass`로 FastAPI와 단일 origin을 구성하면 CORS가 불필요해진다.
 - 멀티스테이지 Dockerfile + docker-compose로 로컬에서 프록시·앱·DB 볼륨의 연결을 재현한다. 공개 운영에는 TLS·인증·백업·이미지 고정과 자원 제한이 추가로 필요하다.
 
-<Quiz client:visible section="09-hands-on-fullstack" />
+다음 챕터에서 이 앱을 자동 테스트로 검증하고 CI에 연결한다.

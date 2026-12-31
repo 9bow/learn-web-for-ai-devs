@@ -11,8 +11,8 @@ AI 모델 개발자를 위한 Web/HTTP 완전 정복 학습 사이트입니다. 
 ## 구성
 
 - 10개 섹션
-- 47개 학습 챕터 + 홈 문서 1개
-- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트, 총 139문항
+- 50개 학습 챕터 + 홈 문서 1개
+- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트, 총 150문항
 - Astro 7 + Starlight + React 기반
 - [TERMS.md](TERMS.md)의 용어 기준과 공식 근거 링크
 
@@ -22,11 +22,11 @@ AI 모델 개발자를 위한 Web/HTTP 완전 정복 학습 사이트입니다. 
 2. 서버 아키텍처: Web / WAS / DB
 3. 고급 HTTP와 실시간 통신: WebSocket, SSE, Long Polling, gRPC
 4. 확장성: 로드밸런서와 스케일링
-5. 프론트엔드의 진화: HTML에서 SPA로
+5. 프론트엔드의 진화: HTML·CSS와 접근성에서 SPA로
 6. React 생태계와 Next.js의 필요성
-7. 백엔드 API: FastAPI와 Python 생태계
+7. 백엔드 API: FastAPI, 인증, LLM API 연동
 8. 데이터 계층: SQLite와 ORM
-9. 실습: Claude Code로 React + FastAPI + SQLite 앱 만들기
+9. 실습: Claude Code로 React + FastAPI + SQLite 앱 만들고 테스트하기
 10. Best Practice와 리뷰 체크리스트
 
 ## 로컬 개발
@@ -77,4 +77,6 @@ node scripts/validate-stream-client.cjs
 
 2026년 10월 5일에 47개 챕터·홈·10개 퀴즈의 본문과 답을 대조했습니다. 누락된 퀴즈를 섹션 마지막 챕터에 연결했습니다. Next.js 16 캐싱·async params, Uvicorn worker, SSE 소비, SQLite WAL과 commit 시점, 로컬 Compose 파일 경로를 수정했습니다.
 
-근거와 검증 범위는 [전체 검토 기록](docs/content-audit-2026-10-05.md)에 있습니다. 실습은 외부 모델 API 없이 동작하는 단일 사용자 로컬 앱입니다.
+근거와 검증 범위는 [전체 검토 기록](docs/content-audit-2026-10-05.md)에 있습니다. 섹션 09의 실습은 외부 모델 API 없이 동작하는 단일 사용자 로컬 앱입니다.
+
+2026년 12월 31일에 HTML·CSS와 접근성(05-06), LLM API 연동(07-06), 테스트와 CI(09-07) 챕터를 추가해 50개 챕터가 되었습니다. OWASP Top 10:2025, OWASP LLM Top 10 2026, SQLAlchemy 2.1, TypeScript 7, Next.js Server Functions 등 바뀐 내용을 공식 문서와 대조해 반영했습니다.

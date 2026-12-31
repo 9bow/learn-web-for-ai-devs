@@ -30,3 +30,9 @@
 | TanStack Query | TanStack Query(React Query) | 서버에서 읽은 데이터를 캐시하고 다시 조회하는 과정을 관리하는 라이브러리. | [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) |
 | JSON Web Token (JWT) | JSON 웹 토큰 | 사용자 식별자나 만료 시각 등 정보를 전달하는 표준 형식. 이 과정의 서명된 토큰은 내용을 숨기지 않으므로 민감한 값을 담지 않는다. | [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519.html) |
 | Histogram | 히스토그램 | 응답 시간처럼 관측값이 어느 구간에 얼마나 모이는지 나타내는 지표. Prometheus에서는 구간별 집계로 백분위수를 추정할 수 있다. | [Prometheus](https://prometheus.io/docs/practices/histograms/) |
+| indirect prompt injection | 간접 프롬프트 인젝션 | 웹 페이지, 문서, 메일처럼 모델이 읽는 외부 자료에 숨긴 지시로 모델의 동작을 바꾸려는 공격. | [OWASP LLM Top 10](https://genai.owasp.org/llm-top-10/) |
+| Insecure Direct Object Reference (IDOR) | 안전하지 않은 직접 객체 참조 | 요청의 ID만 바꿔 다른 사용자의 데이터에 접근할 수 있는 권한 검사 누락. | [OWASP IDOR](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html) |
+| structured outputs | 구조화된 출력 | 모델의 응답이 지정한 JSON 스키마를 따르도록 제한하는 API 기능. 값의 사실 여부는 보장하지 않는다. | [Claude API](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) |
+| Server Function | 서버 함수 | 클라이언트에서 호출하면 네트워크 요청을 거쳐 서버에서 실행되는 React의 비동기 함수. | [React](https://react.dev/reference/rsc/server-functions) |
+| Interaction to Next Paint (INP) | 다음 페인트까지의 상호작용 | 페이지에서 일어난 클릭·탭·키 입력에 화면이 반응하기까지 걸린 시간을 나타내는 Core Web Vitals 지표. | [web.dev](https://web.dev/articles/inp) |
+| end-to-end (E2E) test | 종단 간 테스트 | 실제 브라우저로 화면부터 서버와 DB까지의 흐름을 함께 확인하는 테스트. | [Playwright](https://playwright.dev/docs/intro) |

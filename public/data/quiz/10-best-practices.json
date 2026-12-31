@@ -9,7 +9,7 @@
       "GET 요청만 허용된다"
     ],
     "answer": 1,
-    "explanation": "credentialed 요청의 응답 origin에 *를 사용할 수 없다. 서버 미들웨어가 실제로 내보내는 헤더를 확인한다. CORS 허용 여부와 API 인증·인가·CSRF 방어는 별도다."
+    "explanation": "credentialed 요청의 응답 origin에 *를 사용할 수 없다. 단, Starlette의 CORSMiddleware처럼 *와 credentials를 함께 설정하면 요청 origin을 그대로 돌려주는 구현도 있으므로 실제로 내보내는 헤더를 확인한다. CORS 허용 여부와 API 인증·인가·CSRF 방어는 별도다."
   },
   {
     "id": "q2",
@@ -33,7 +33,7 @@
       "User.query.filter_by(name=username).first()"
     ],
     "answer": 2,
-    "explanation": "f-string으로 사용자 입력을 SQL 쿼리에 직접 삽입하면 SQL Injection에 취약하다. username = \"'; DROP TABLE users; --\" 같은 입력으로 DB를 파괴할 수 있다. 나머지는 모두 파라미터 바인딩을 사용하거나 ORM이 자동으로 이스케이프한다."
+    "explanation": "f-string으로 사용자 입력을 SQL 쿼리에 직접 삽입하면 SQL Injection에 취약하다. username = \"'; DROP TABLE users; --\" 같은 입력은 여러 문장 실행을 허용하는 드라이버에서 테이블을 삭제할 수 있고, \"' OR '1'='1\" 같은 입력은 단일 문장만으로 모든 행을 노출한다. 나머지는 ORM을 포함해 모두 값을 파라미터로 바인딩한다."
   },
   {
     "id": "q4",

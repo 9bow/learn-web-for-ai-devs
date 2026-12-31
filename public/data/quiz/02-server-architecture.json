@@ -21,7 +21,7 @@
       "정적 파일을 캐싱하여 백엔드 서버 요청을 줄이기 위해"
     ],
     "answer": 2,
-    "explanation": "nginx는 요청 라우팅, SSL 종료, 정적 파일 서빙, 로드 밸런싱에 특화된 웹 서버다. 비즈니스 로직 실행은 FastAPI, Django 같은 WAS의 영역이며 nginx에서 처리할 수 없다."
+    "explanation": "nginx는 요청 라우팅, SSL 종료, 정적 파일 서빙, 로드 밸런싱에 특화된 웹 서버다. 비즈니스 로직 실행은 FastAPI, Django 같은 WAS의 영역이며 nginx를 리버스 프록시로 쓰는 이유가 아니다."
   },
   {
     "id": "q3",

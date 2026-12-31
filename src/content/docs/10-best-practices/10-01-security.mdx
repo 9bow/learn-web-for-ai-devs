@@ -162,12 +162,14 @@ XSS는 악성 스크립트가 페이지에 삽입되어 사용자 데이터를 �
 
 ```tsx
 // React는 이걸 안전하게 처리함 (텍스트로 출력)
-const userInput = "<script>alert('xss')</script>"
+const userInput = `<img src="x" onerror="alert('xss')">`
 return <div>{userInput}</div>  // 안전
 
 // 위험한 패턴 — dangerouslySetInnerHTML
 return <div dangerouslySetInnerHTML={{ __html: userInput }} />  // XSS 취약!
 ```
+
+`innerHTML`로 삽입한 `<script>` 태그는 실행되지 않지만, 위 예제의 `onerror` 같은 이벤트 핸들러는 실행된다([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML#security_considerations)). 따라서 `<script>`만 걸러내는 필터로는 막을 수 없다.
 
 백엔드에서 HTML을 반환해야 한다면 신뢰 경계를 정하고 검증된 sanitizer를 사용한다. 콘텐츠 보안 정책(CSP)과 Trusted Types는 DOM XSS의 방어층이 될 수 있지만, 이들도 출력 인코딩과 sanitizer를 대체하지 않는다.
 

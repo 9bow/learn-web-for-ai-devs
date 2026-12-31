@@ -133,6 +133,8 @@ async def get_stats_cached(db: AsyncSession) -> dict:
     return stats
 ```
 
+만료 직후 요청이 동시에 들어오면 각 요청이 `compute_stats`를 중복 실행한다. 집계가 무겁다면 `asyncio.Lock` 등으로 한 요청만 다시 계산하게 한다. 이 캐시는 프로세스 메모리에 있으므로 워커마다 따로 유지된다.
+
 ## 프론트엔드 성능
 
 ### 번들 크기 최적화
@@ -157,7 +159,7 @@ Vite에서 번들 분석으로 문제 라이브러리를 찾는다.
 ```bash
 pnpm add -D rollup-plugin-visualizer
 # vite.config.ts에 추가 후 pnpm build
-# dist/stats.html 확인
+# 프로젝트 루트에 생기는 stats.html 확인
 ```
 
 ### Lazy Loading

@@ -195,7 +195,7 @@ ML 추론 서비스에서 Sticky Session이 필요한 경우: 모델의 KV 캐�
 ### Canary 배포
 
 ```nginx
-# 요청의 10%를 새 버전으로 라우팅
+# 클라이언트 IP의 약 10%를 새 버전으로 라우팅 (같은 IP는 같은 버전)
 split_clients "${remote_addr}" $variant {
     10%   new_version;
     *     stable_version;

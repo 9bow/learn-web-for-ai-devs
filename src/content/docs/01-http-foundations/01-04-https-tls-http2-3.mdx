@@ -88,7 +88,8 @@ HTTP의 메서드·상태 코드 의미는 유지하면서 전송을 보호합�
 
 ```bash
 # certbot 설치 및 nginx용 인증서 발급
-sudo apt install certbot python3-certbot-nginx
+sudo snap install --classic certbot
+sudo ln -s /snap/bin/certbot /usr/local/bin/certbot
 sudo certbot --nginx -d api.mymodel.com
 
 # 갱신 가능 여부 확인
@@ -180,7 +181,7 @@ HTTP/3:           [애플리케이션] → HTTP/3 → QUIC → UDP
 server {
     listen 443 quic reuseport;
     listen 443 ssl;
-    ssl_protocols TLSv1.3;
+    ssl_protocols TLSv1.2 TLSv1.3;  # QUIC은 1.3만 사용, 1.2는 TCP 연결용
     # ssl_certificate와 ssl_certificate_key는 실제 인증서 경로로 별도 설정
     add_header Alt-Svc 'h3=":443"; ma=86400';
 }

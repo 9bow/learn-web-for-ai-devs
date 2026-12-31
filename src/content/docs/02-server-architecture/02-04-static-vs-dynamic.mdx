@@ -162,7 +162,6 @@ location /assets/ {
 location / {
     root /var/www/html;
     # index.html은 항상 최신 버전 확인
-    expires -1;
     add_header Cache-Control "no-cache";
     try_files $uri $uri/ /index.html;
 }

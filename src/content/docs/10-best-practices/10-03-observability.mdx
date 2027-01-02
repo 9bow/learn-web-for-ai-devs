@@ -21,8 +21,8 @@ references:
     url: "https://prometheus.io/docs/introduction/overview/"
     accessed: "2026-10-05"
   - title: "structlog 문서"
-    url: "https://www.structlog.org/en/stable/"
-    accessed: "2026-10-05"
+    url: "https://www.structlog.org/en/stable/standard-library.html"
+    accessed: "2027-01-03"
   - title: "OpenTelemetry Semantic Conventions"
     url: "https://opentelemetry.io/docs/specs/semconv/"
     accessed: "2026-10-05"
@@ -54,11 +54,15 @@ references:
 일반 텍스트 로그는 grep으로 분석해야 한다. JSON 구조화 로그는 Elasticsearch, Loki, CloudWatch 같은 로그 집계 시스템에서 필드 기반 검색이 가능하다.
 
 ```python
-import structlog
 import logging
+import sys
 import uuid
 
+import structlog
+
 # 설정 — 앱 시작 시 1회
+# structlog이 만든 JSON을 표준 logging이 출력한다. 기본 레벨은 WARNING이라 INFO로 낮춘다
+logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
 structlog.configure(
     processors=[
         structlog.processors.TimeStamper(fmt="iso"),
@@ -83,7 +87,7 @@ async def create_todo(todo: TodoCreate, db: AsyncSession = Depends(get_db)):
     )
     try:
         result = await create_todo_in_db(todo, db)
-        logger.info("todo.create.success", todo_id=result.id)
+        logger.info("todo.create.success", request_id=request_id, todo_id=result.id)
         return result
     except Exception as e:
         logger.error("todo.create.failed", request_id=request_id, error_type=type(e).__name__)
@@ -92,9 +96,11 @@ async def create_todo(todo: TodoCreate, db: AsyncSession = Depends(get_db)):
 
 출력 예:
 ```json
-{"timestamp": "2026-04-14T10:23:45Z", "level": "info", "event": "todo.create.start", "request_id": "req_abc", "title_length": 5}
-{"timestamp": "2026-04-14T10:23:45Z", "level": "info", "event": "todo.create.success", "todo_id": 123}
+{"request_id": "9f1c...", "title_length": 5, "event": "todo.create.start", "timestamp": "2026-04-14T10:23:45.120394Z", "level": "info"}
+{"request_id": "9f1c...", "todo_id": 123, "event": "todo.create.success", "timestamp": "2026-04-14T10:23:45.131870Z", "level": "info"}
 ```
+
+`structlog.stdlib.LoggerFactory()`는 표준 `logging`에 출력을 맡긴다. `logging.basicConfig(...)`를 빼면 표준 라이브러리의 기본 레벨(WARNING)이 적용되어 `logger.info()` 로그가 아무 경고 없이 사라진다. 로그가 보이지 않으면 이 설정부터 확인한다.
 
 ### 로그 레벨 가이드
 

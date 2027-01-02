@@ -114,6 +114,7 @@ http {
     # ── HTTPS 메인 서버 ────────────────────────────────────
     server {
         listen 443 ssl;
+        http2 on;                  # nginx 1.25.1 이상. 생략하면 HTTP/1.1만 쓴다
         server_name example.com www.example.com;
 
         # SSL 인증서 (Let's Encrypt Certbot이 자동 생성)

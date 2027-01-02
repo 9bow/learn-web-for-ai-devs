@@ -52,7 +52,7 @@ references:
 | 대표 제품 | nginx, Apache | Uvicorn, Gunicorn, Tomcat |
 | 처리 대상 | 정적 파일, 라우팅 | 동적 요청, 비즈니스 로직 |
 | 언어 | C (고성능) | Python, Java, Node.js |
-| 동시성 | 이벤트 루프, 수만 연결 | 프로세스/스레드 모델 |
+| 동시성 | 이벤트 루프, 수만 연결 | 서버마다 다름 (Uvicorn은 프로세스마다 이벤트 루프, Tomcat은 스레드 풀) |
 | 상태 | Stateless | 상태 보유 가능 |
 
 ## Web Server: nginx가 잘하는 것
@@ -133,6 +133,8 @@ Gunicorn (마스터 프로세스)
 ├── Uvicorn Worker 3 (FastAPI 앱)
 └── Uvicorn Worker 4 (FastAPI 앱)
 ```
+
+Gunicorn에는 `uvicorn-worker` 없이 ASGI 앱을 실행하는 [자체 워커](https://gunicorn.org/asgi/)도 있습니다. `--worker-class asgi`로 선택하며 WebSocket과 lifespan을 지원합니다.
 
 `2 × CPU_코어 수 + 1`을 ASGI·GPU 앱의 보편 공식으로 사용하지 않습니다. 워커 수별 처리량·p95 지연·모델 메모리를 측정합니다. 워커마다 모델을 로드하면 같은 GPU의 VRAM을 경쟁하므로 OOM이 발생할 수 있습니다.
 

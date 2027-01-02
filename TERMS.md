@@ -36,3 +36,13 @@
 | Server Function | 서버 함수 | 클라이언트에서 호출하면 네트워크 요청을 거쳐 서버에서 실행되는 React의 비동기 함수. | [React](https://react.dev/reference/rsc/server-functions) |
 | Interaction to Next Paint (INP) | 다음 페인트까지의 상호작용 | 페이지에서 일어난 클릭·탭·키 입력에 화면이 반응하기까지 걸린 시간을 나타내는 Core Web Vitals 지표. | [web.dev](https://web.dev/articles/inp) |
 | end-to-end (E2E) test | 종단 간 테스트 | 실제 브라우저로 화면부터 서버와 DB까지의 흐름을 함께 확인하는 테스트. | [Playwright](https://playwright.dev/docs/intro) |
+| Model Context Protocol (MCP) | 모델 컨텍스트 프로토콜(MCP) | AI 앱이 외부 서버의 도구와 데이터를 찾아 호출하는 방법을 정한 공통 규약. | [MCP 규격](https://modelcontextprotocol.io/specification/2026-07-28) |
+| token passthrough | 토큰 전달 | 받은 access token을 다른 API에 그대로 넘기는 잘못된 방식. MCP 규격은 이를 금지한다. | [MCP 보안 지침](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) |
+| prompt caching | 프롬프트 캐싱 | 프롬프트에서 반복되는 앞부분의 처리 결과를 잠시 보관해 재사용하는 API 기능. 응답을 저장하는 것이 아니다. | [Claude API](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) |
+| presigned upload | 서명된 업로드 | 서버가 서명한 짧은 수명의 허가로 브라우저가 객체 저장소에 파일을 직접 올리는 방식. | [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) |
+| passkey | 패스키 | 기기나 패스키 관리자에 보관한 개인 키로 서명해 로그인하는 방식. 서버에는 공개 키만 저장한다. | [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API) |
+| HTTP Strict Transport Security (HSTS) | HTTP 엄격 전송 보안(HSTS) | 브라우저가 정해진 기간 동안 해당 호스트에 HTTPS로만 접속하도록 하는 응답 헤더. | [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) |
+| Fetch Metadata | 요청 출처 메타데이터(Fetch Metadata) | 요청이 어디에서 어떤 용도로 시작됐는지 브라우저가 알려 주는 `Sec-Fetch-*` 헤더. | [MDN](https://developer.mozilla.org/en-US/docs/Glossary/Fetch_metadata_request_header) |
+| Problem Details | 문제 상세 형식(Problem Details) | HTTP API의 오류를 `type`, `title`, `status`, `detail` 등으로 표현하는 공통 JSON 형식. | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) |
+| WebRTC | 웹 실시간 통신(WebRTC) | 브라우저가 오디오·비디오 트랙과 데이터를 실시간으로 주고받는 웹 표준 기술. | [MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API) |
+| WebTransport | 웹 트랜스포트(WebTransport) | HTTP/3 연결에서 신뢰성 있는 스트림과 데이터그램을 함께 쓰는 브라우저 API. | [MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport) |

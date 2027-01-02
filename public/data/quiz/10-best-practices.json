@@ -178,5 +178,41 @@
     ],
     "answer": 1,
     "explanation": "간접 프롬프트 인젝션은 지시문만으로 완전히 막을 수 없다. 모델이 속더라도 피해가 커지지 않도록 도구 권한을 최소화하고 승인 단계를 둔다."
+  },
+  {
+    "id": "q16",
+    "question": "nginx의 server 블록에 보안 헤더를 add_header로 넣었다. Cache-Control을 add_header로 넣은 location의 응답에는 보안 헤더가 없다. 이유는?",
+    "options": [
+      "브라우저가 보안 헤더를 숨겨서",
+      "HTTPS에서는 add_header가 동작하지 않아서",
+      "Cache-Control이 보안 헤더를 덮어써서",
+      "location에 add_header가 있으면 상위 블록의 add_header를 상속하지 않아서"
+    ],
+    "answer": 3,
+    "explanation": "nginx는 현재 블록에 add_header가 하나도 없을 때만 상위 블록의 값을 상속한다. location마다 공통 설정 파일을 include하거나, 1.29.3 이상에서는 add_header_inherit merge를 사용한다."
+  },
+  {
+    "id": "q17",
+    "question": "LLM 스트리밍 응답이 배포 환경에서만 첫 토큰이 나오기 전 60초쯤에 끊긴다. 가장 먼저 확인할 것은?",
+    "options": [
+      "React 컴포넌트의 상태 관리",
+      "경로에 있는 프록시와 로드밸런서의 유휴 타임아웃",
+      "데이터베이스 인덱스",
+      "프롬프트의 말투"
+    ],
+    "answer": 1,
+    "explanation": "nginx의 proxy_read_timeout과 AWS ALB의 유휴 타임아웃은 기본 60초이며, 데이터가 오가지 않는 시간을 잰다. 타임아웃을 늘리거나 기다리는 동안 SSE 주석(ping)을 보낸다."
+  },
+  {
+    "id": "q18",
+    "question": "요청이 진행되는 동안 CPU와 메모리를 과금하는 컨테이너 플랫폼에서 LLM API를 비동기로 중계한다. 비용을 줄이는 데 가장 효과적인 것은?",
+    "options": [
+      "인스턴스 하나가 여러 요청을 동시에 처리하게 한다",
+      "요청마다 인스턴스를 하나씩 띄운다",
+      "모든 요청을 동기 함수로 바꾼다",
+      "응답을 모두 모았다가 한 번에 보낸다"
+    ],
+    "answer": 0,
+    "explanation": "중계 서버는 대부분의 시간을 기다리며 보낸다. 여러 요청이 인스턴스의 청구 시간을 나눠 쓰면 비용이 줄어든다. CPU를 계속 쓰는 추론 서버에는 같은 방법이 맞지 않는다."
   }
 ]

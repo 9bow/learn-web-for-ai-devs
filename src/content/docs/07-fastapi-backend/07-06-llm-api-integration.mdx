@@ -7,11 +7,11 @@ learning_objectives:
   - "LLM API 키를 브라우저에 두면 안 되는 이유와 서버 중계 구조를 설명할 수 있다"
   - "제공자의 스트림을 FastAPI SSE로 중계하고 잘린 답과 오류를 구분할 수 있다"
   - "구조화된 출력과 도구 호출을 서버 측 검증·권한 검사와 함께 구현할 수 있다"
-  - "사용자별 토큰 상한으로 비용 폭주를 막을 수 있다"
+  - "사용자별 토큰 상한과 프롬프트 캐싱으로 비용을 관리할 수 있다"
 prerequisites:
   - "07-05-auth-jwt-oauth"
   - "03-05-llm-streaming-patterns"
-estimated_minutes: 40
+estimated_minutes: 45
 references:
   - title: "Claude API: Streaming messages"
     url: "https://platform.claude.com/docs/en/build-with-claude/streaming"
@@ -31,9 +31,10 @@ references:
   - title: "FastAPI: Server-Sent Events"
     url: "https://fastapi.tiangolo.com/tutorial/server-sent-events/"
     accessed: "2026-12-31"
+  - title: "Claude API: Prompt caching"
+    url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+    accessed: "2027-01-03"
 ---
-
-import Quiz from '../../../components/learning/Quiz';
 
 03-05에서는 직접 띄운 모델의 토큰을 스트리밍했다. 실제 서비스에서는 외부 LLM API를 호출하는 경우가 많다. 호출 자체는 몇 줄이면 되지만, 서비스로 공개하려면 키 유출, 잘린 답, 비용 폭주, 권한 없는 도구 실행을 막아야 한다. 이 챕터에서는 그 경계를 FastAPI에 만든다.
 
@@ -190,7 +191,13 @@ async def chat_stream(
         yield ServerSentEvent(data={"error": "provider_unavailable"})
         return
 
-    usage.tokens = final.usage.input_tokens + final.usage.output_tokens
+    # input_tokens에는 캐시에 쓰거나 캐시에서 읽은 토큰이 빠져 있다
+    usage.tokens = (
+        final.usage.input_tokens
+        + (final.usage.cache_creation_input_tokens or 0)
+        + (final.usage.cache_read_input_tokens or 0)
+        + final.usage.output_tokens
+    )
     logger.info("llm_done stop=%s tokens=%d", final.stop_reason, usage.tokens)
     if final.stop_reason != "end_turn":
         # max_tokens(잘림), refusal(거부) 등은 완성된 답이 아니다
@@ -213,6 +220,39 @@ async def chat_stream(
 - **스트림이 시작된 뒤의 오류는 SDK가 재시도하지 않는다.** 이미 보여 준 글자를 지울지, 이어서 다시 요청할지 화면에서 결정한다.
 - 타임아웃은 바깥으로 갈수록 길게 잡는다. SDK 60초, nginx `proxy_read_timeout` 300초처럼 두면 서버가 먼저 오류를 정리해 보낼 수 있다.
 - 지출 한도 때문에 받은 429는 기다려도 풀리지 않는다. 계속 실패하면 재시도를 멈추고 운영자에게 알린다.
+
+## 프롬프트 캐싱: 반복되는 앞부분의 비용 줄이기
+
+긴 안내문, 도구 정의, 참고 문서를 요청마다 똑같이 보내면 같은 입력 비용을 계속 낸다. **프롬프트 캐싱**은 제공자가 앞부분의 처리 결과를 잠시 보관했다가 재사용하는 기능이다. Claude API에서는 반복되는 부분의 끝에 `cache_control`을 표시한다.
+
+```python
+async def ask_with_guide(llm: AsyncAnthropic, guide: str, question: str) -> str:
+    response = await llm.messages.create(
+        model=MODEL,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        system=[{
+            "type": "text",
+            "text": guide,  # 모든 사용자에게 같은 긴 문서
+            "cache_control": {"type": "ephemeral"},
+        }],
+        messages=[{"role": "user", "content": question}],  # 매번 바뀌는 부분은 뒤에
+    )
+    logger.info(
+        "cache write=%s read=%s",
+        response.usage.cache_creation_input_tokens,
+        response.usage.cache_read_input_tokens,
+    )
+    return "".join(b.text for b in response.content if b.type == "text")
+```
+
+캐시는 앞에서부터 **완전히 같은 부분**에만 적용된다. 순서는 도구, 시스템 프롬프트, 메시지다.
+
+- 시스템 프롬프트 앞쪽에 현재 시각이나 사용자 이름을 넣으면 매번 내용이 달라져 캐시를 쓸 수 없다. 바뀌는 값은 뒤로 보낸다.
+- 기본 수명은 5분이고, 읽을 때마다 연장된다. 2027년 1월 3일 기준으로 5분 캐시의 쓰기는 기본 입력 가격의 1.25배, 읽기는 모델에 따라 0.05~0.1배다. 한 번만 쓰는 프롬프트에는 오히려 비싸다.
+- 너무 짧은 프롬프트는 오류 없이 캐시되지 않는다. `claude-opus-5-6`의 최소 길이는 512토큰이다. 위 `SYSTEM_PROMPT`처럼 한 줄짜리에는 효과가 없다.
+- 쓰기와 읽기가 모두 0이면 캐시가 동작하지 않은 것이다. 배포 뒤에도 이 값을 지표로 남긴다.
+
+토큰 상한과 비용 상한은 다르다. 위 `DailyBudget`은 토큰 수를 세므로, 금액을 정확히 관리하려면 입력·캐시 쓰기·캐시 읽기·출력 토큰을 따로 기록하고 각각의 단가를 곱한다.
 
 ## 구조화된 출력: 글이 아니라 데이터가 필요할 때
 
@@ -355,7 +395,7 @@ async def answer(llm: AsyncAnthropic, user_id: str, question: str) -> str:
 - `MAX_TURNS`가 없으면 같은 도구를 반복 호출하며 비용이 계속 늘 수 있다. 도구 결과는 다음 호출의 입력 토큰이 되므로 결과 길이도 제한한다.
 - 삭제·결제·메일 발송 도구는 바로 실행하지 않고 승인 대기 상태로 저장한다. 자세한 위협은 10-01에서 다룬다.
 
-반복문을 직접 쓰는 대신 SDK의 도구 실행 도우미나 에이전트 프레임워크를 쓸 수도 있다. 그래도 허용 목록, 권한, 횟수 상한은 애플리케이션이 정한다.
+다른 팀이나 AI 앱도 이 도구를 쓰게 하려면 MCP 서버로 공개한다(07-08). 반복문을 직접 쓰는 대신 SDK의 도구 실행 도우미나 에이전트 프레임워크를 쓸 수도 있다. 그래도 허용 목록, 권한, 횟수 상한은 애플리케이션이 정한다.
 
 ## 다른 제공자로 바꿀 때
 
@@ -385,6 +425,5 @@ async def answer(llm: AsyncAnthropic, user_id: str, question: str) -> str:
 - **종료 이유를 확인한다** — 스트림이 끝났다는 사실만으로 답이 완성됐다고 판단하지 않는다
 - **형식 보장과 사실 보장은 다르다** — 구조화된 출력도 값의 타당성을 검사한다
 - **모델은 제안하고 서버가 실행한다** — 허용 목록, 스키마, 세션의 사용자 권한, 횟수 상한을 적용한다
+- **반복되는 앞부분은 캐싱한다** — 고정된 내용을 앞에, 바뀌는 내용을 뒤에 두고 캐시 사용량을 확인한다
 - **비용은 예약하고 정산한다** — 동시 요청에도 사용자별 상한을 지키고, 여러 워커에서는 공유 저장소를 쓴다
-
-<Quiz client:visible section="07-fastapi-backend" />

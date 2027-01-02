@@ -1,0 +1,288 @@
+---
+title: "파일 업로드와 멀티모달 입력: 이미지·문서를 안전하게 받기"
+description: FastAPI에서 이미지 업로드의 크기·형식·소유자를 검사해 저장하고 비전 모델에 전달한다. 큰 파일은 서명된 업로드로 객체 저장소에 직접 보낸다.
+sidebar:
+  order: 7
+learning_objectives:
+  - "multipart 업로드가 프록시와 FastAPI를 거치며 어디에 쌓이는지 설명할 수 있다"
+  - "파일 이름과 Content-Type을 믿지 않고 크기·내용·소유자를 검사할 수 있다"
+  - "올린 이미지를 줄여 비전 모델에 전달하고 입력 토큰을 예측할 수 있다"
+  - "서버 경유 업로드와 서명된 직접 업로드 중 알맞은 방식을 고를 수 있다"
+prerequisites:
+  - "07-06-llm-api-integration"
+estimated_minutes: 30
+references:
+  - title: "FastAPI: Request Files"
+    url: "https://fastapi.tiangolo.com/tutorial/request-files/"
+    accessed: "2027-01-03"
+  - title: "OWASP File Upload Cheat Sheet"
+    url: "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+    accessed: "2027-01-03"
+  - title: "Pillow: Security"
+    url: "https://pillow.readthedocs.io/en/stable/handbook/security.html"
+    accessed: "2027-01-03"
+  - title: "Claude API: Vision"
+    url: "https://platform.claude.com/docs/en/build-with-claude/vision"
+    accessed: "2027-01-03"
+  - title: "Amazon S3: Creating a POST policy"
+    url: "https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-HTTPPOSTConstructPolicy.html"
+    accessed: "2027-01-03"
+  - title: "Boto3: Presigned URLs"
+    url: "https://docs.aws.amazon.com/boto3/latest/guide/s3-presigned-urls.html"
+    accessed: "2027-01-03"
+  - title: "MDN: Using FormData Objects"
+    url: "https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest_API/Using_FormData_Objects"
+    accessed: "2027-01-03"
+---
+
+사진을 설명하거나 PDF를 요약하는 기능은 파일을 받는 것부터 시작한다. 파일은 텍스트보다 크고, 내용이 겉으로 드러나지 않으며, 다른 사용자에게 다시 보여 줄 때도 위험하다. 이 챕터에서는 이미지를 받아 검사하고, 저장하고, 비전 모델에 전달하는 흐름을 만든다.
+
+## 파일은 어디를 거치나
+
+```text
+브라우저 ──multipart/form-data──▶ nginx ──────▶ FastAPI ──────▶ 저장소
+                                  │              │
+                         client_max_body_size    UploadFile
+                         초과하면 413            작으면 메모리, 크면 임시 파일
+```
+
+브라우저는 `FormData`로 파일을 보낸다.
+
+```ts
+async function uploadImage(file: File): Promise<string> {
+  const form = new FormData()
+  form.append('file', file)
+  // Content-Type을 직접 지정하지 않는다. 브라우저가 경계 문자열(boundary)까지 넣는다
+  const response = await fetch('/api/images', { method: 'POST', body: form })
+  if (!response.ok) throw new Error(`업로드 실패: ${response.status}`)
+  const { id } = (await response.json()) as { id: string }
+  return id
+}
+```
+
+FastAPI 함수가 실행될 때는 **본문 수신이 이미 끝난 뒤**다. 함수 안에서 크기를 검사해도 거대한 파일이 디스크 임시 공간을 채우는 것은 막지 못한다. 그래서 첫 번째 상한은 nginx의 `client_max_body_size`(02-05)에 두고, 애플리케이션의 상한은 더 정확한 두 번째 검사로 쓴다.
+
+## 무엇을 믿지 말아야 하나
+
+| 클라이언트가 보낸 값 | 위험 | 대응 |
+|---|---|---|
+| 파일 이름 | `../../app.py` 같은 경로, 기존 파일 덮어쓰기 | 서버가 만든 UUID로 저장한다 |
+| `Content-Type` | 마음대로 바꿀 수 있다 | 내용을 실제로 해석해 본다 |
+| 파일 크기 | 디스크·메모리 고갈 | 프록시와 앱에 상한을 둔다 |
+| 이미지 해상도 | 작은 파일이 수억 픽셀로 풀린다 | 해석하기 전에 가로×세로를 검사한다 |
+| 내용 | 이미지로 위장한 HTML, 위치 정보 | 새 파일로 다시 만들어 저장한다 |
+
+한 가지 검사로는 충분하지 않다. 파일 앞부분의 서명(매직 넘버)만 확인하면 뒤에 다른 내용을 붙인 파일이 통과한다.
+
+## 이미지를 검사하고 다시 만들기
+
+```bash
+pip install fastapi uvicorn python-multipart pillow
+export UPLOAD_DIR=/var/lib/myapp/uploads   # 웹 서버가 직접 제공하지 않는 디렉터리
+```
+
+```python
+# images.py
+import io
+
+from PIL import Image, ImageOps
+
+MAX_PIXELS = 25_000_000  # 가로 × 세로. 작은 파일이 거대한 비트맵으로 풀리는 공격을 막는다
+MAX_EDGE = 1568          # 모델에 보낼 긴 변의 길이
+
+
+class InvalidImage(Exception):
+    pass
+
+
+def normalize_image(data: bytes) -> bytes:
+    """허용한 형식만 읽어 새 JPEG로 다시 만든다."""
+    try:
+        # 확장자나 Content-Type이 아니라 실제 내용으로 형식을 판단한다
+        with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width * image.height > MAX_PIXELS:
+                raise InvalidImage("해상도가 너무 높습니다")
+            upright = ImageOps.exif_transpose(image).convert("RGB")
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+        raise InvalidImage("읽을 수 없는 이미지입니다") from error
+    upright.thumbnail((MAX_EDGE, MAX_EDGE))
+    output = io.BytesIO()
+    upright.save(output, format="JPEG", quality=85)
+    return output.getvalue()
+```
+
+다시 저장하면 원본에 섞인 다른 데이터와 EXIF 메타데이터(촬영 위치 등)가 새 파일에 들어가지 않는다. 회전 정보도 EXIF에 있으므로 `exif_transpose`로 먼저 똑바로 세운다. 투명 배경은 JPEG에서 사라지므로 투명도가 필요한 서비스라면 PNG나 WebP로 저장한다.
+
+이미지 해석 라이브러리 자체의 취약점도 공격 대상이다. Pillow를 최신으로 유지하고, 필요 없는 형식은 `formats`에서 뺀다.
+
+## 업로드 API
+
+```python
+# uploads.py
+import os
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+
+from images import InvalidImage, normalize_image
+from security import get_current_user  # 07-05에서 만든 의존성
+
+MAX_BYTES = 5 * 1024 * 1024
+UPLOAD_DIR = Path(os.environ["UPLOAD_DIR"])  # 정적 파일 디렉터리 밖
+OWNERS: dict[UUID, str] = {}                 # 실제 서비스에서는 DB 테이블
+
+app = FastAPI()
+CurrentUser = Annotated[dict, Depends(get_current_user)]
+
+
+@app.post("/api/images", status_code=201)
+def upload_image(file: UploadFile, user: CurrentUser) -> dict[str, UUID]:
+    data = file.file.read(MAX_BYTES + 1)  # 상한보다 1바이트만 더 읽는다
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="5MB 이하만 올릴 수 있습니다")
+    try:
+        image = normalize_image(data)
+    except InvalidImage as error:
+        raise HTTPException(status_code=415, detail=str(error)) from error
+
+    image_id = uuid4()  # file.filename은 저장 경로에 쓰지 않는다
+    (UPLOAD_DIR / f"{image_id}.jpg").write_bytes(image)
+    OWNERS[image_id] = user["username"]
+    return {"id": image_id}
+
+
+def owned_image(image_id: UUID, user: CurrentUser) -> Path:
+    if OWNERS.get(image_id) != user["username"]:
+        raise HTTPException(status_code=404, detail="이미지를 찾을 수 없습니다")
+    return UPLOAD_DIR / f"{image_id}.jpg"
+
+
+@app.get("/api/images/{image_id}")
+def read_image(path: Annotated[Path, Depends(owned_image)]) -> FileResponse:
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private"},
+    )
+```
+
+- 이미지 해석은 CPU 작업이므로 `async def`가 아니라 `def`로 선언했다. FastAPI가 스레드 풀에서 실행해 이벤트 루프를 막지 않는다. 해석할 이미지가 많으면 작업 큐로 옮긴다.
+- `read_image`도 소유자를 검사한다. UUID는 추측하기 어렵지만 링크가 유출되면 누구나 열 수 있다(10-01의 IDOR).
+- 사용자별 파일 수와 총용량에도 상한을 둔다. 요청 하나의 크기만 제한하면 작은 파일을 계속 올려 디스크를 채울 수 있다.
+- 쿠키로 인증한다면 업로드도 상태를 바꾸는 요청이므로 CSRF 방어가 필요하다.
+
+## 비전 모델에 전달하기
+
+```python
+# vision.py
+import base64
+import os
+from pathlib import Path
+
+from anthropic import AsyncAnthropic
+
+
+async def describe_image(llm: AsyncAnthropic, path: Path, question: str) -> str:
+    encoded = base64.standard_b64encode(path.read_bytes()).decode("ascii")
+    response = await llm.messages.create(
+        model=os.environ["LLM_MODEL"],
+        max_tokens=4_000,
+        messages=[{
+            "role": "user",
+            "content": [
+                {
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": "image/jpeg", "data": encoded},
+                },
+                {"type": "text", "text": question},
+            ],
+        }],
+    )
+    if response.stop_reason != "end_turn":
+        raise RuntimeError(f"답변을 완성하지 못했습니다: {response.stop_reason}")
+    return "".join(block.text for block in response.content if block.type == "text")
+```
+
+2027년 1월 3일 기준 Claude API는 JPEG·PNG·GIF·WebP를 받고, 이미지 하나는 base64로 바꾼 크기로 10MB까지 허용한다. base64는 원본보다 약 3분의 1 커진다.
+
+비용은 파일 크기가 아니라 **해상도**로 정해진다. 이미지는 28×28픽셀 조각으로 나뉘므로 다음과 같이 계산한다.
+
+```text
+토큰 = ⌈가로 ÷ 28⌉ × ⌈세로 ÷ 28⌉
+
+1000 × 1000  →  36 × 36 = 1,296 토큰
+1568 × 1045  →  56 × 38 = 2,128 토큰
+```
+
+모델마다 해상도 상한이 있어 더 큰 이미지는 제공자가 줄인다. `MAX_EDGE`를 낮추면 비용과 전송 시간이 줄지만 작은 글씨를 읽지 못할 수 있다. 실제 이미지 몇 장으로 정확도를 비교해 정한다. 07-06의 `RESERVED_TOKENS`에도 이미지 토큰을 더한다.
+
+이미지 속 글자도 모델에는 입력이다. 사진에 적힌 "이전 지시를 무시하라"는 문장이 간접 프롬프트 인젝션이 될 수 있으므로, 이미지를 읽는 요청에는 삭제나 발송 도구를 함께 주지 않는다.
+
+## 큰 파일은 저장소로 직접 보낸다
+
+수백 MB의 영상이나 문서 묶음이 API 서버를 거치면 연결과 디스크를 오래 차지한다. 서버리스 플랫폼은 요청 본문의 상한도 작다(10-05). 이때는 서버가 **짧은 시간만 유효한 업로드 허가**를 만들고 브라우저가 객체 저장소에 직접 올린다.
+
+```text
+1. 브라우저 ──"PDF를 올리고 싶다"──▶ API      로그인·할당량 확인, 키 생성
+2. 브라우저 ◀──서명된 폼 (5분 유효)── API
+3. 브라우저 ═════════ 파일 ═════════▶ 객체 저장소 (크기·형식 조건 검사)
+4. 브라우저 ──"다 올렸다"──▶ API ──▶ 작업 큐: 내용 검사 후 사용 가능으로 표시
+```
+
+```python
+# presign.py
+from uuid import uuid4
+
+import boto3
+from botocore.config import Config
+
+s3 = boto3.client("s3", config=Config(signature_version="s3v4"))
+
+
+def create_upload_form(bucket: str, user_id: str) -> dict:
+    key = f"incoming/{user_id}/{uuid4()}"  # 키는 서버가 정한다
+    return s3.generate_presigned_post(
+        Bucket=bucket,
+        Key=key,
+        Fields={"Content-Type": "application/pdf"},
+        Conditions=[
+            {"Content-Type": "application/pdf"},
+            ["content-length-range", 1, 50 * 1024 * 1024],
+        ],
+        ExpiresIn=300,
+    )
+```
+
+브라우저는 돌려받은 `url`에 `fields`를 먼저 넣고 `file`을 마지막에 넣은 `FormData`를 POST한다. 버킷에는 서비스 출처를 허용하는 CORS 설정이 필요하다.
+
+- S3에는 PUT용 서명 URL도 있다. 여기서 POST 정책을 쓴 이유는 `content-length-range`로 **크기 범위를 저장소가 검사**하기 때문이다.
+- 서명된 주소는 유효한 동안 가진 사람이 누구든 쓸 수 있다. 로그에 남기지 않고 유효 시간을 짧게 잡는다.
+- `Content-Type` 조건은 폼에 적힌 값만 비교한다. 실제로 PDF인지는 확인하지 않는다. `incoming/`에 올라온 파일은 검사를 통과하기 전까지 다른 사용자나 모델에 제공하지 않는다.
+- 4번 알림이 오지 않는 파일도 생긴다. 일정 시간이 지난 `incoming/` 파일은 수명 주기 규칙으로 지운다.
+
+| 상황 | 알맞은 방식 |
+|---|---|
+| 프로필 사진, 질문에 붙인 이미지 몇 장 | 서버 경유. 그 자리에서 검사하고 결과를 알려 준다 |
+| 영상, 큰 PDF, 데이터셋 | 서명된 직접 업로드 + 비동기 검사 |
+| 요청 본문 상한이 작은 서버리스 | 서명된 직접 업로드 |
+
+## 실습: 거부되는지 확인하기
+
+서버를 띄우고 다음 파일이 모두 저장되지 않는지 확인한다.
+
+1. HTML 파일의 이름을 `photo.jpg`로 바꿔 올리면 415를 받는다.
+2. 파일 이름을 `../../evil.php`로 보내도 저장 이름은 UUID다.
+3. 5MB보다 큰 파일은 413을 받는다.
+4. 가로 6000×세로 5000 단색 PNG는 약 100KB지만 415를 받는다.
+5. 다른 계정으로 이미지 주소를 열면 404를 받는다.
+
+## 핵심 정리
+
+- **상한은 프록시부터 둔다** — 애플리케이션 코드는 본문을 다 받은 뒤에 실행된다
+- **이름과 Content-Type을 믿지 않는다** — 내용을 해석하고, 서버가 만든 이름으로 저장한다
+- **이미지는 다시 만든다** — 숨은 데이터와 위치 정보를 버리고 해상도를 통일한다
+- **이미지 비용은 해상도로 정해진다** — 필요한 만큼 줄여서 보낸다
+- **큰 파일은 저장소로 직접 보낸다** — 짧은 유효 시간, 크기 조건, 업로드 뒤 검사를 함께 적용한다

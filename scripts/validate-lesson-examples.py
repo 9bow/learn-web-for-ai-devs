@@ -2,6 +2,7 @@
 
 import ast
 import asyncio
+import io
 import json
 import os
 from pathlib import Path
@@ -203,7 +204,7 @@ def verify_auth():
     for claim in ("exp", "sub"):
         incomplete = payload.copy()
         del incomplete[claim]
-        token = jwt.encode(incomplete, os.environ["JWT_SECRET"], algorithm="HS256")
+        token = jwt.encode(incomplete, demo["SIGNING_KEY"])
         try:
             demo["verify_token"](token)
             raise AssertionError(f"accepted token without {claim}")
@@ -228,7 +229,7 @@ def verify_auth():
         claims | {"sub": None},
         missing_expiry,
     ]:
-        invalid = jwt.encode(bad, os.environ["JWT_SECRET"], algorithm="HS256")
+        invalid = jwt.encode(bad, scope["SIGNING_KEY"])
         try:
             scope["decode_token"](invalid)
             raise AssertionError("invalid JWT accepted")
@@ -237,12 +238,141 @@ def verify_auth():
     print("PASS JWT: Argon2id, passwords, issuer, audience, expiration and subject")
 
 
+def write_modules(directory, section):
+    directory.mkdir()
+    for code in examples(section):
+        match = re.match(r"# (\w+\.py)\n", code)
+        if match:
+            (directory / match[1]).write_text(code, encoding="utf-8")
+    sys.path.insert(0, str(directory))
+
+
+def verify_upload(tmp):
+    from PIL import Image
+
+    write_modules(tmp / "upload", "07-07")
+    (tmp / "upload/security.py").write_text(
+        "def get_current_user():\n    return {'username': 'alice'}\n"
+    )
+    stored = tmp / "stored"
+    stored.mkdir()
+    os.environ["UPLOAD_DIR"] = str(stored)
+    from security import get_current_user
+    from uploads import app
+
+    def picture(kind, size, **options):
+        buffer = io.BytesIO()
+        Image.new("RGB", size, "red").save(buffer, kind, **options)
+        return buffer.getvalue()
+
+    exif = Image.Exif()
+    exif[0x010E], exif[0x0112] = "private-note", 6
+    with TestClient(app) as client:
+
+        def upload(data, name="a.jpg"):
+            return client.post("/api/images", files={"file": (name, data, "image/jpeg")})
+
+        created = upload(picture("JPEG", (3000, 2000), exif=exif), "../../evil.php")
+        assert created.status_code == 201
+        image_id = created.json()["id"]
+        assert [path.name for path in stored.iterdir()] == [f"{image_id}.jpg"]
+        saved = client.get(f"/api/images/{image_id}")
+        assert saved.headers["x-content-type-options"] == "nosniff"
+        assert b"private-note" not in saved.content
+        assert Image.open(io.BytesIO(saved.content)).size == (1045, 1568)
+        for data in [
+            b"<script>alert(1)</script>",
+            picture("GIF", (10, 10)),
+            picture("PNG", (100, 100))[:80],
+            picture("PNG", (6000, 5000)),
+        ]:
+            assert upload(data).status_code == 415
+        assert upload(b"x" * (5 * 1024 * 1024 + 1)).status_code == 413
+        app.dependency_overrides[get_current_user] = lambda: {"username": "bob"}
+        assert client.get(f"/api/images/{image_id}").status_code == 404
+    print("PASS upload: generated name, EXIF removal, 413, 415, pixel limit, owner 404")
+
+
+def verify_mcp(tmp):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    os.environ["AUTH_PUBLIC_KEY"] = (
+        private.public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode()
+    )
+    write_modules(tmp / "mcp_lesson", "07-08")
+    import server
+
+    key = jwt.Key.load(private, "RS256")
+    version = "2026-07-28"
+
+    def token(**changes):
+        claims = {
+            "sub": "alice",
+            "iss": server.ISSUER,
+            "aud": server.RESOURCE,
+            "exp": int(time.time()) + 60,
+            "scope": "todos:read",
+        }
+        return jwt.encode(claims | changes, key)
+
+    def call(client, bearer=None, **headers):
+        if bearer:
+            headers["Authorization"] = f"Bearer {bearer}"
+        return client.post(
+            "/mcp",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": version,
+                "Mcp-Method": "tools/call",
+                "Mcp-Name": "search_todos",
+            }
+            | headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "search_todos",
+                    "arguments": {"keyword": ""},
+                    "_meta": {
+                        "io.modelcontextprotocol/protocolVersion": version,
+                        "io.modelcontextprotocol/clientCapabilities": {},
+                    },
+                },
+            },
+        )
+
+    with TestClient(server.app, base_url="https://mcp.example.com") as client:
+        assert client.get("/api/health").json() == {"status": "ok"}
+        denied = call(client)
+        assert denied.status_code == 401
+        assert "oauth-protected-resource/mcp" in denied.headers["www-authenticate"]
+        for user in ("alice", "bob"):
+            result = call(client, token(sub=user)).json()["result"]
+            assert result["structuredContent"]["result"] == server.TODOS[user]
+        assert call(client, token(aud="https://other.example")).status_code == 401
+        assert call(client, token(exp=1)).status_code == 401
+        assert call(client, token(scope="other")).status_code == 403
+        assert call(client, token(), Origin="https://evil.example").status_code == 403
+        assert call(client, token(), Host="evil.example").status_code == 421
+    print("PASS MCP server: discovery, audience, expiry, scope, per-user data, Origin, Host")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to enable validation checks.")
     with tempfile.TemporaryDirectory(prefix="web-lesson-") as directory:
         verify_todos(Path(directory))
         verify_sqlite(Path(directory))
+        verify_upload(Path(directory))
+        verify_mcp(Path(directory))
     verify_stream_endpoint()
     asyncio.run(verify_streamer())
     verify_auth()

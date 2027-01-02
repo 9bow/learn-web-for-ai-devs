@@ -11,8 +11,8 @@ AI 모델 개발자를 위한 Web/HTTP 완전 정복 학습 사이트입니다. 
 ## 구성
 
 - 10개 섹션
-- 50개 학습 챕터 + 홈 문서 1개
-- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트, 총 150문항
+- 53개 학습 챕터 + 홈 문서 1개
+- 각 섹션 마지막 챕터에서 풀 수 있는 퀴즈 10세트, 총 156문항
 - Astro 7 + Starlight + React 기반
 - [TERMS.md](TERMS.md)의 용어 기준과 공식 근거 링크
 
@@ -24,10 +24,10 @@ AI 모델 개발자를 위한 Web/HTTP 완전 정복 학습 사이트입니다. 
 4. 확장성: 로드밸런서와 스케일링
 5. 프론트엔드의 진화: HTML·CSS와 접근성에서 SPA로
 6. React 생태계와 Next.js의 필요성
-7. 백엔드 API: FastAPI, 인증, LLM API 연동
+7. 백엔드 API: FastAPI, 인증, LLM API 연동, 파일 업로드, MCP 서버
 8. 데이터 계층: SQLite와 ORM
 9. 실습: Claude Code로 React + FastAPI + SQLite 앱 만들고 테스트하기
-10. Best Practice와 리뷰 체크리스트
+10. Best Practice: 보안, 성능, 관측성, 배포 플랫폼, 리뷰 체크리스트
 
 ## 로컬 개발
 
@@ -49,7 +49,7 @@ pnpm build
 두 검증 스크립트는 본문의 코드 일부를 추출해 실행합니다. 실행할 예제와 변경 내역을 먼저 확인하고 별도 Python 가상 환경에 다음 패키지를 설치합니다. 검사는 임시 SQLite 파일과 가짜 스트리머를 사용하며 외부 모델을 호출하지 않습니다. React 훅 검사는 `pnpm install`로 설치한 esbuild를 사용합니다.
 
 ```bash
-python -m pip install fastapi sqlalchemy httpx2 PyJWT 'pwdlib[argon2]'
+python -m pip install fastapi sqlalchemy httpx2 'PyJWT[crypto]>=2.16' 'pwdlib[argon2]' python-multipart pillow 'mcp>=2.4'
 python scripts/validate-lesson-examples.py
 node scripts/validate-stream-client.cjs
 ```
@@ -80,6 +80,8 @@ node scripts/validate-stream-client.cjs
 근거와 검증 범위는 [전체 검토 기록](docs/content-audit-2026-10-05.md)에 있습니다. 섹션 09의 실습은 외부 모델 API 없이 동작하는 단일 사용자 로컬 앱입니다.
 
 2026년 12월 31일에 HTML·CSS와 접근성(05-06), LLM API 연동(07-06), 테스트와 CI(09-07) 챕터를 추가해 50개 챕터가 되었습니다. OWASP Top 10:2025, OWASP LLM Top 10 2026, SQLAlchemy 2.1, TypeScript 7, Next.js Server Functions 등 바뀐 내용을 공식 문서와 대조해 반영했습니다.
+
+2027년 1월 3일에 파일 업로드와 멀티모달 입력(07-07), MCP 서버(07-08), 배포 플랫폼 고르기(10-05) 챕터를 추가해 53개 챕터가 되었습니다. INFO 로그가 출력되지 않던 structlog 예제(10-03)와 HTTP/2가 빠진 nginx 예제(02-05)를 고치고, PyJWT 2.16의 `jwt.Key`, 프롬프트 캐싱, 패스키, 보안 응답 헤더, Fetch Metadata 기반 CSRF 검사, WebRTC·WebTransport 선택 기준을 반영했습니다. 배포 플랫폼의 제한과 가격은 같은 날짜에 공식 문서에서 확인한 값입니다.
 
 ## 라이선스
 

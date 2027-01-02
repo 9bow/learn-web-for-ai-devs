@@ -5,12 +5,13 @@ sidebar:
   order: 1
 learning_objectives:
   - "CORS와 CSRF의 역할을 구분하고, SQL Injection·XSS 방어법을 설명할 수 있다"
+  - "HSTS·CSP 등 보안 응답 헤더를 단계적으로 적용할 수 있다"
   - "토큰·비밀번호·AI 도구 호출의 보안 경계를 설계할 수 있다"
   - "rate limiting으로 무차별 대입 공격을 방어할 수 있다"
   - "소유자 검사 누락(IDOR)과 간접 프롬프트 인젝션을 재현하고 막을 수 있다"
 prerequisites:
-  - "07-06-llm-api-integration"
-estimated_minutes: 35
+  - "07-08-mcp-server"
+estimated_minutes: 45
 references:
   - title: "OWASP Top 10:2025"
     url: "https://owasp.org/Top10/2025/"
@@ -36,6 +37,18 @@ references:
   - title: "OWASP SSRF Prevention"
     url: "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
     accessed: "2026-10-05"
+  - title: "OWASP CSRF Prevention Cheat Sheet"
+    url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html"
+    accessed: "2027-01-03"
+  - title: "MDN: Content Security Policy"
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP"
+    accessed: "2027-01-03"
+  - title: "MDN: Strict-Transport-Security"
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
+    accessed: "2027-01-03"
+  - title: "nginx: ngx_http_headers_module"
+    url: "https://nginx.org/en/docs/http/ngx_http_headers_module.html"
+    accessed: "2027-01-03"
 ---
 
 ML 모델을 서빙하는 서비스도 결국은 웹 서비스다. 추론 속도를 1ms 줄이는 것도 중요하지만, 인증 우회 한 방에 전체 시스템이 뚫리면 의미가 없다. 이 챕터는 **OWASP Top 10** 기준으로 AI/웹 서비스에서 자주 만나는 보안 위협과 FastAPI 기반 대응법을 다룬다.
@@ -47,7 +60,7 @@ ML 모델을 서빙하는 서비스도 결국은 웹 서비스다. 추론 속도
 | 항목 | AI 웹 서비스에서의 예 | 이 과정에서 다루는 곳 |
 |---|---|---|
 | A01 접근 제어 실패 | 다른 사용자의 대화·작업 ID 조회, SSRF | 아래 IDOR 절, 07-05 |
-| A02 보안 설정 오류 | 공개된 `/docs`·디버그 모드, CORS 전체 허용 | CORS 절, 10-04 |
+| A02 보안 설정 오류 | 공개된 `/docs`·디버그 모드, CORS 전체 허용, 보안 헤더 누락 | CORS·보안 응답 헤더 절, 10-04 |
 | A03 소프트웨어 공급망 실패 | 악성 패키지, 출처 불명 모델 파일 | 아래 공급망 절 |
 | A04 암호화 실패 | 평문 HTTP, 약한 비밀번호 해시 | 01-04, 비밀번호 절 |
 | A05 인젝션 | SQL 인젝션, XSS | 아래 두 절 |
@@ -128,6 +141,27 @@ def set_auth_cookie(response: Response, token: str):
     )
 ```
 
+`SameSite`는 보조 방어다. `Lax`는 다른 사이트에서 링크로 들어오는 GET 요청에 쿠키를 보내므로 GET으로 상태를 바꾸면 안 된다. 쿠키로 인증하는 변경 요청에는 서버 검사를 추가한다. 주요 브라우저는 요청이 어디에서 시작됐는지를 `Sec-Fetch-Site` 헤더로 알려 주며, 페이지의 JavaScript는 이 값을 바꿀 수 없다.
+
+```python
+from fastapi import Depends, Header, HTTPException
+
+def require_trusted_origin(
+    sec_fetch_site: str | None = Header(default=None),
+    origin: str | None = Header(default=None),
+) -> None:
+    # 같은 출처이거나, 명시적으로 허용한 출처(ALLOWED_ORIGINS)만 통과한다
+    if sec_fetch_site == "same-origin" or origin in ALLOWED_ORIGINS:
+        return
+    raise HTTPException(status_code=403, detail="허용되지 않은 출처입니다")
+
+@app.post("/api/account/email", dependencies=[Depends(require_trusted_origin)])
+async def change_email():
+    ...
+```
+
+`Sec-Fetch-Site`를 보내지 않는 오래된 브라우저는 `Origin`으로 확인하고, 둘 다 없으면 거부한다. OWASP도 Fetch Metadata를 쓸 때 [이런 대체 검사를 반드시 두라고 안내](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)한다. 오래된 브라우저까지 지원하거나 하위 도메인을 신뢰할 수 없다면 프레임워크의 CSRF 토큰을 함께 쓴다. 이 검사는 쿠키 인증 경로에만 건다. 웹훅이나 API 키로 호출하는 서버는 이 헤더들을 보내지 않는다.
+
 ## SQL Injection
 
 SQL Injection은 사용자 입력이 SQL 쿼리에 그대로 삽입되어 DB를 조작하는 공격이다.
@@ -172,6 +206,32 @@ return <div dangerouslySetInnerHTML={{ __html: userInput }} />  // XSS 취약!
 `innerHTML`로 삽입한 `<script>` 태그는 실행되지 않지만, 위 예제의 `onerror` 같은 이벤트 핸들러는 실행된다([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML#security_considerations)). 따라서 `<script>`만 걸러내는 필터로는 막을 수 없다.
 
 백엔드에서 HTML을 반환해야 한다면 신뢰 경계를 정하고 검증된 sanitizer를 사용한다. 콘텐츠 보안 정책(CSP)과 Trusted Types는 DOM XSS의 방어층이 될 수 있지만, 이들도 출력 인코딩과 sanitizer를 대체하지 않는다.
+
+## 보안 응답 헤더 — 브라우저에 규칙을 알려 주기
+
+서버가 응답 헤더로 규칙을 보내면 브라우저가 대신 지켜 준다. 정적 React 앱을 nginx로 제공할 때의 출발점은 다음과 같다.
+
+```nginx
+# /etc/nginx/snippets/security-headers.conf
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+```
+
+| 헤더 | 브라우저가 하는 일 |
+|---|---|
+| `Strict-Transport-Security` (HSTS) | 정한 기간 동안 `http://` 주소도 HTTPS로 바꿔 접속한다 |
+| `Content-Security-Policy` (CSP) | 허용한 출처의 스크립트·이미지·연결만 쓴다. 인라인 스크립트도 막는다 |
+| `X-Content-Type-Options` | 응답 내용을 보고 형식을 추측하지 않는다 |
+| `Referrer-Policy` | 다른 사이트에는 전체 URL 대신 출처만 보낸다 |
+
+적용할 때 자주 겪는 문제가 있다.
+
+- **nginx의 `add_header`는 하위 블록에서 사라진다.** `location`에 `add_header`가 하나라도 있으면 `server`의 `add_header`는 상속되지 않는다. 02-05의 설정처럼 `location`마다 `Cache-Control`을 넣었다면 각 `location`에서 `include snippets/security-headers.conf;`를 추가한다. nginx 1.29.3부터는 `add_header_inherit merge;`로 합칠 수도 있다. 적용 뒤 `curl -I`로 경로마다 확인한다.
+- **HSTS는 되돌리기 어렵다.** 브라우저가 기간 동안 기억하므로 인증서가 만료되면 사용자가 경고를 넘길 수 없다. 처음에는 `max-age=300`처럼 짧게 시작해 늘리고, `includeSubDomains`는 모든 하위 도메인이 HTTPS일 때만 붙인다.
+- **CSP는 먼저 관찰한다.** `Content-Security-Policy-Report-Only`로 배포해 무엇이 막히는지 본 뒤 강제한다. 분석 도구나 외부 API를 쓰면 필요한 출처만 추가한다.
+- 서버가 HTML을 매번 렌더링한다면(Next.js 등) 출처 목록보다 nonce나 해시를 쓰는 [strict CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP#strict_csp)가 권장된다.
 
 ## AI 입력·도구 호출의 경계
 
@@ -286,7 +346,8 @@ ML 추론 엔드포인트도 rate limiting을 적용한다. GPU 자원을 무한
 | 쿠키에 HttpOnly + SameSite 설정 | High | ☐ |
 | `dangerouslySetInnerHTML` 사용 금지 (불가피하면 sanitize) | High | ☐ |
 | 모델 제안 도구 호출을 서버에서 allowlist·권한·스키마로 검증 | High | ☐ |
-| HTTPS 강제 (프로덕션) | High | ☐ |
+| 쿠키 인증 변경 요청에 출처 검사 또는 CSRF 토큰 적용 | High | ☐ |
+| HTTPS 강제와 HSTS·CSP 등 보안 헤더 (프로덕션) | High | ☐ |
 | 에러 메시지에 내부 정보 노출 금지 | Medium | ☐ |
 | 민감한 필드 응답에서 제외 (password hash 등) | Medium | ☐ |
 | 의존성 패키지 정기 업데이트 | Medium | ☐ |
@@ -296,9 +357,11 @@ ML 추론 엔드포인트도 rate limiting을 적용한다. GPU 자원을 무한
 - **접근 제어** — 인증과 별도로 모든 객체 조회에 소유자 조건을 넣는다. 실패하면 거부가 기본값이다.
 - **간접 프롬프트 인젝션** — 모델이 읽는 문서도 공격 경로다. 모델이 속아도 피해가 없도록 권한·출력 렌더링·외부 전송을 서버에서 제한한다.
 - **CORS** — 브라우저의 응답 접근 제어다. 허용 origin을 명시하되 인증·인가나 CSRF 방어로 사용하지 않는다.
+- **CSRF** — 쿠키로 인증하면 `SameSite`에 더해 `Sec-Fetch-Site`·`Origin`을 서버에서 검사한다.
+- **보안 헤더** — HSTS와 CSP를 짧은 기간·관찰 모드로 시작하고, 모든 경로에 실제로 붙는지 확인한다.
 - **SQL Injection** — SQLAlchemy ORM을 쓰거나 파라미터 바인딩을 사용하면 기본적으로 안전하다.
 - **비밀번호** — 평문과 MD5/SHA-1은 금지한다. 새 시스템은 memory-hard 해싱을 우선 검토하고 bcrypt는 호환 요구에 맞춰 쓴다.
 - **Rate limiting** — 로그인과 ML 추론 엔드포인트에는 반드시 적용한다.
 - 보안은 체크리스트로 관리한다. 기억에 의존하면 놓친다.
 
-SameSite는 보조 방어입니다. 쿠키 인증의 변경 요청은 CSRF 토큰·Origin 검증을 함께 설계하고 GET으로 상태를 바꾸지 않습니다. IP rate limit은 공유 NAT와 신뢰 프록시를 고려하며 여러 워커에서는 공유 저장소를 사용합니다. 외부 URL 도구는 SSRF(서버 측 요청 위조)를 막도록 허용 목적지·사설 주소·redirect·DNS 변경을 검사합니다.
+IP rate limit은 공유 NAT와 신뢰 프록시를 고려하며 여러 워커에서는 공유 저장소를 사용합니다. 외부 URL 도구는 SSRF(서버 측 요청 위조)를 막도록 허용 목적지·사설 주소·redirect·DNS 변경을 검사합니다.

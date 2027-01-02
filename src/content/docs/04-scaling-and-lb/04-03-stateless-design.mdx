@@ -134,19 +134,19 @@ import jwt
 from datetime import datetime, timedelta, timezone
 import os
 
-SECRET_KEY = os.environ["JWT_SECRET"]
-ALGORITHM = "HS256"
+# 키를 알고리즘 하나에 묶는다 (PyJWT 2.16 이상)
+SIGNING_KEY = jwt.Key.load(os.environ["JWT_SECRET"], "HS256")
 
 def create_access_token(user_id: int) -> str:
     payload = {
         "sub": str(user_id),
         "exp": datetime.now(timezone.utc) + timedelta(hours=1),
     }
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(payload, SIGNING_KEY)
 
 def verify_token(token: str) -> dict:
     return jwt.decode(
-        token, SECRET_KEY, algorithms=[ALGORITHM],
+        token, SIGNING_KEY,
         options={"require": ["exp", "sub"]},
     )
 ```

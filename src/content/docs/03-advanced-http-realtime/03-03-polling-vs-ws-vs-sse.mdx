@@ -9,7 +9,7 @@ learning_objectives:
   - "주어진 AI 서비스 요구사항에 맞는 통신 방식을 선택할 수 있다"
 prerequisites:
   - "03-02-server-sent-events"
-estimated_minutes: 18
+estimated_minutes: 22
 references:
   - title: "MDN Web Docs — Long polling"
     url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events"
@@ -20,6 +20,15 @@ references:
   - title: "WHATWG — Server-sent events"
     url: "https://html.spec.whatwg.org/multipage/server-sent-events.html"
     accessed: "2026-10-05"
+  - title: "OpenAI: Voice with WebRTC"
+    url: "https://developers.openai.com/api/docs/guides/voice-webrtc"
+    accessed: "2027-01-03"
+  - title: "MDN: WebRTC API"
+    url: "https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API"
+    accessed: "2027-01-03"
+  - title: "MDN: WebTransport"
+    url: "https://developer.mozilla.org/en-US/docs/Web/API/WebTransport"
+    accessed: "2027-01-03"
 ---
 
 실시간처럼 보이는 웹 기능은 실제로 여러 다른 메커니즘으로 구현된다. "서버가 클라이언트에 데이터를 보낸다"는 같은 목표를 달성하는 방법이 Short Polling부터 WebSocket까지 다양하게 존재하며, 선택에 따라 인프라 복잡도와 사용자 경험이 크게 달라진다.
@@ -152,13 +161,26 @@ references:
 ### 음성 스트리밍 AI 어시스턴트
 
 ```text
-선택: WebSocket
+선택: 브라우저의 마이크·스피커를 직접 연결하면 WebRTC
+      오디오 조각을 우리 서버가 받아 처리하면 WebSocket
 
 이유:
-- 마이크 오디오를 실시간으로 서버 전송
-- 동시에 서버 응답(전사 또는 TTS)을 실시간 수신
-- 명백한 양방향 요구사항
+- 마이크 오디오를 보내면서 동시에 응답 음성을 받는 양방향 요구사항
+- WebRTC는 오디오·비디오 트랙과 데이터 채널을 표준으로 제공
+- WebSocket은 구현이 단순하지만 오디오 조각화·재생 버퍼를 직접 관리
 ```
+
+OpenAI의 GPT-Live 가이드도 [WebRTC 연결을 권장](https://developers.openai.com/api/docs/guides/voice-websockets)한다. 이 구조에서도 API 키는 브라우저에 두지 않는다. 브라우저가 만든 연결 제안(SDP offer)을 우리 서버가 받아 제공자에 전달하고, 응답(SDP answer)만 브라우저에 돌려준다.
+
+```text
+브라우저 ──SDP offer──▶ 우리 서버 ──(API 키)──▶ 음성 모델 제공자
+브라우저 ◀─SDP answer── 우리 서버 ◀────────────┘
+브라우저 ◀════════ 오디오 트랙 + 데이터 채널 ════════▶ 제공자
+```
+
+### WebTransport는 언제 쓰나
+
+WebTransport는 HTTP/3 위에서 신뢰성 있는 스트림과, 손실을 허용하는 데이터그램을 함께 제공하는 브라우저 API다. [2026년 3월부터 주요 브라우저의 최신 버전에서 동작](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport)하지만 서버와 프록시가 HTTP/3를 지원해야 한다. 늦게 도착한 데이터가 쓸모없는 게임이나 센서 스트림처럼 WebSocket의 순서 보장이 오히려 부담일 때 검토한다. LLM 토큰 스트리밍에는 SSE로 충분하다.
 
 ## 인프라 관점의 고려사항
 
@@ -182,4 +204,5 @@ CDN 레이어 통과:
 - Long Polling은 HTTP 인프라와 호환되면서 Short Polling보다 효율적이다
 - SSE는 단방향 스트리밍에 최적이며 LLM 토큰 스트리밍의 표준 방식이다
 - WebSocket은 양방향 통신이 필요한 경우에만 선택한다. 복잡도 비용이 있다
+- 브라우저에서 실시간 음성·영상을 주고받을 때는 미디어 트랙을 제공하는 WebRTC를 먼저 검토한다
 - 프록시/CDN 호환성과 재연결 처리는 실제 운영 환경에서 중요한 선택 기준이다

@@ -153,7 +153,7 @@
       "Long Polling — 구현이 단순해서"
     ],
     "answer": 1,
-    "explanation": "오디오 업로드와 응답 수신이 동시에 계속되는 경우 WebSocket이 적합한 선택이다. 사용자 텍스트를 한 번 POST하고 응답만 받는 채팅은 fetch+SSE로도 구현할 수 있다."
+    "explanation": "오디오 업로드와 응답 수신이 동시에 계속되는 경우 보기 중에서는 WebSocket이 적합하다. 브라우저의 마이크와 스피커를 직접 연결한다면 WebRTC도 먼저 검토한다. 사용자 텍스트를 한 번 POST하고 응답만 받는 채팅은 fetch+SSE로도 구현할 수 있다."
   },
   {
     "id": "q14",

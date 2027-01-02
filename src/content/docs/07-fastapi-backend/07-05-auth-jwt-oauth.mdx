@@ -1,15 +1,16 @@
 ---
 title: "인증/인가: 세션, JWT, OAuth, API Key"
-description: 세션 쿠키·JWT·OAuth/OIDC·API Key의 역할을 구분하고, 현재 보안 권고에 맞춰 선택한다
+description: 세션 쿠키·JWT·OAuth/OIDC·패스키·API Key의 역할을 구분하고, 현재 보안 권고에 맞춰 선택한다
 sidebar:
   order: 5
 learning_objectives:
   - "세션 쿠키와 JWT의 동작 방식과 트레이드오프를 설명한다"
   - "JWT 구조와 검증 조건(허용 알고리즘, issuer, audience, 만료)을 설명한다"
   - "OAuth/OIDC의 authorization code + PKCE 흐름과 API Key의 적용 범위를 구분한다"
+  - "패스키가 피싱과 DB 유출에 강한 이유를 설명한다"
 prerequisites:
   - "07-04-fastapi-nginx-prod"
-estimated_minutes: 20
+estimated_minutes: 25
 references:
   - title: "RFC 7519: JSON Web Token"
     url: "https://www.rfc-editor.org/rfc/rfc7519.html"
@@ -29,6 +30,15 @@ references:
   - title: "OWASP Password Storage"
     url: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
     accessed: "2026-10-05"
+  - title: "PyJWT Changelog (2.16)"
+    url: "https://pyjwt.readthedocs.io/en/stable/changelog.html"
+    accessed: "2027-01-03"
+  - title: "MDN: Web Authentication API"
+    url: "https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API"
+    accessed: "2027-01-03"
+  - title: "web.dev: Create a passkey for passwordless logins"
+    url: "https://web.dev/articles/passkey-registration"
+    accessed: "2027-01-03"
 ---
 
 AI 서비스를 외부에 공개할 때 반드시 인증(Authentication: 누구인가)과 인가(Authorization: 무엇을 할 수 있는가)가 필요하다. FastAPI는 이를 위한 여러 도구를 기본 제공한다.
@@ -76,7 +86,7 @@ Header.Payload.Signature
 현재 FastAPI 튜토리얼의 PyJWT·pwdlib(Argon2) 조합을 사용한다. 아래 password grant 로그인은 로컬 학습용이다. RFC 9700은 resource owner password credentials grant를 사용하지 말도록 규정하므로 실제 OAuth/OIDC 로그인은 다음 절의 Authorization Code + PKCE로 구현한다.
 
 ```bash
-pip install PyJWT "pwdlib[argon2]" python-multipart
+pip install "PyJWT>=2.16" "pwdlib[argon2]" python-multipart
 ```
 
 ```python
@@ -89,8 +99,8 @@ from pwdlib import PasswordHash
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
-SECRET_KEY = os.environ["JWT_SECRET"]
-ALGORITHM = "HS256"
+# 키를 HS256에 묶으면 다른 알고리즘으로 서명한 토큰은 거부된다
+SIGNING_KEY = jwt.Key.load(os.environ["JWT_SECRET"], "HS256")
 ISSUER = "https://auth.example.com"
 AUDIENCE = "inference-api"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
@@ -111,13 +121,13 @@ def create_access_token(data: dict) -> str:
     payload = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     payload.update({"exp": expire, "iss": ISSUER, "aud": AUDIENCE})
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(payload, SIGNING_KEY)
 
 
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(
-            token, SECRET_KEY, algorithms=[ALGORITHM],
+            token, SIGNING_KEY,
             issuer=ISSUER, audience=AUDIENCE,
             options={"require": ["exp", "sub", "iss", "aud"]},
         )
@@ -128,6 +138,8 @@ def decode_token(token: str) -> dict:
             headers={"WWW-Authenticate": "Bearer"},
         )
 ```
+
+`jwt.Key`는 PyJWT 2.16에서 추가되었다. 문자열 키를 `jwt.encode(payload, "비밀값", algorithm="HS256")`처럼 직접 넘기는 기존 방식은 폐기 예정이며, [PyJWT 3에서는 `TypeError`가 난다](https://pyjwt.readthedocs.io/en/stable/changelog.html). 예전 예제의 `algorithms=["HS256"]` 허용 목록은 이제 키에 묶인 알고리즘이 대신한다.
 
 ```python
 # main.py
@@ -199,6 +211,24 @@ async def run_inference(
 ## OAuth/OIDC: 로그인 위임에는 Authorization Code + PKCE
 
 `OAuth2PasswordBearer`는 FastAPI가 Authorization 헤더를 읽고 OpenAPI 보안 스키마를 표시하도록 돕는 도구이지, 외부 IdP 로그인 흐름 전체를 구현하지 않는다. 브라우저 기반 OAuth/OIDC 클라이언트는 authorization code 흐름과 PKCE를 사용하고, redirect URI를 정확히 등록·검증해야 한다. RFC 9700은 public client에 PKCE를 요구하며, access token을 URL fragment로 전달하는 오래된 흐름을 새 설계의 기본으로 쓰지 않도록 권고한다.
+
+## 패스키: 비밀번호 없는 로그인
+
+**패스키**(passkey)는 비밀번호 대신 공개 키 암호로 로그인하는 방식이다. 개인 키는 사용자의 기기나 패스키 관리자에 남고, 서버는 공개 키만 저장한다. 브라우저에서는 WebAuthn API로 사용한다.
+
+```text
+등록    서버 ──(일회용 challenge)──▶ 브라우저 ──▶ 지문·PIN 확인 후 키 쌍 생성
+        서버 ◀────── 공개 키 ─────── 브라우저      개인 키는 기기에 남는다
+
+로그인  서버 ──(새 challenge)──────▶ 브라우저 ──▶ 개인 키로 서명
+        서버 ◀──────── 서명 ──────── 브라우저      서버가 공개 키로 검증
+```
+
+- **피싱에 강하다.** 서명은 사이트의 출처(origin)에 묶인다. 주소가 비슷한 가짜 사이트가 받은 서명은 진짜 사이트에서 통하지 않는다.
+- **DB가 유출되어도 바로 로그인에 쓸 수 없다.** 서버에는 비밀번호 해시가 아니라 공개 키가 있다.
+- 서버는 challenge가 방금 발급한 값인지, origin이 예상한 값인지, 서명이 맞는지 모두 확인해야 한다. 이 검증은 직접 만들지 않고 검증된 WebAuthn 라이브러리나 IdP에 맡긴다.
+- 패스키는 로그인 단계만 바꾼다. 로그인 뒤의 세션 쿠키, 소유자 검사, CSRF 방어는 그대로 필요하다.
+- 기기를 잃어버린 사용자를 위한 계정 복구 절차를 함께 설계한다. 복구 절차가 약하면 공격자는 그쪽을 노린다.
 
 ## API Key 인증
 
@@ -284,5 +314,6 @@ assert is_valid and not is_invalid
 - **JWT는 서버 저장소 없이 검증할 수 있지만 만능은 아니다** — 허용 알고리즘, 만료, issuer·audience를 검증하고 폐기 요구까지 고려한다
 - **JWT Payload는 누구나 디코딩 가능하다** — 민감한 정보를 넣으면 안 된다
 - **OAuth/OIDC 로그인** — 브라우저 기반 클라이언트에는 authorization code + PKCE와 정확한 redirect URI 검증을 사용한다
+- **패스키는 출처에 묶인 서명으로 로그인한다** — 피싱에 강하지만 세션 관리와 권한 검사는 여전히 필요하다
 - **API Key는 서비스 간 통신에 단순하고 효과적이다** — `X-API-Key` 헤더로 전달한다
 - **비밀번호 해싱** — 평문 저장은 금지하고, 새 시스템은 메모리-하드 방식을 우선 검토하며 bcrypt는 호환 대안으로 쓴다

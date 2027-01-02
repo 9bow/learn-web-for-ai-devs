@@ -190,7 +190,7 @@ sudo systemctl status myapp
 
 ## Gunicorn을 쓰는 기존 환경
 
-이미 Gunicorn의 훅, 로깅, 운영 도구에 의존하는 시스템이라면 계속 사용할 수 있다. 다만 Uvicorn 문서에서 `uvicorn.workers` 모듈은 폐기 예정으로 안내되므로 새 구성은 별도 `uvicorn-worker` 패키지의 worker class를 검토한다. 새 프로젝트에서 단지 다중 프로세스만 필요하다면 FastAPI CLI나 Uvicorn의 내장 `--workers`가 더 단순하다.
+이미 Gunicorn의 훅, 로깅, 운영 도구에 의존하는 시스템이라면 계속 사용할 수 있다. 다만 Uvicorn 문서에서 `uvicorn.workers` 모듈은 폐기 예정으로 안내되므로 새 구성은 별도 `uvicorn-worker` 패키지의 worker class나 [Gunicorn의 자체 ASGI 워커](https://gunicorn.org/asgi/)(`--worker-class asgi`)를 검토한다. 새 프로젝트에서 단지 다중 프로세스만 필요하다면 FastAPI CLI나 Uvicorn의 내장 `--workers`가 더 단순하다.
 
 ## 컨테이너와 Kubernetes
 
